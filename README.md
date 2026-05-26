@@ -1,7 +1,7 @@
 # Claude Switch
 
 A macOS menu bar app for switching between multiple Claude (Anthropic) subscription
-accounts without logging out and back in. Inspired by the Tailscale account switcher.
+accounts without logging out and back in.
 
 Each account is a fully isolated world: its own projects, conversation history, MCP
 servers, settings, plugins, skills, and login. Click an account in the menu bar to make

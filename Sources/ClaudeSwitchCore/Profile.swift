@@ -56,7 +56,7 @@ public struct Profile: Codable, Equatable, Identifiable {
     /// Keychain service name holding this profile's saved OAuth token blob.
     public var keychainBackupService: String { "claude-switch:\(id)" }
 
-    /// One or two uppercase letters for the avatar circle, like the Tailscale rows.
+    /// One or two uppercase letters for the avatar circle on each profile row.
     public var initials: String {
         if let name = displayName?.trimmingCharacters(in: .whitespaces), !name.isEmpty {
             let words = name.split(separator: " ")

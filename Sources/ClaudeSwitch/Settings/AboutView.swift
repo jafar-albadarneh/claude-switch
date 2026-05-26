@@ -14,7 +14,7 @@ struct AboutView: View {
                 .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
             Text("Claude Switch")
                 .font(.title2.weight(.semibold))
-            Text("Tailscale-style account switcher for Claude Code.")
+            Text("Menu bar account switcher for Claude Code.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

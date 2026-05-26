@@ -1,8 +1,8 @@
 import AppKit
 
-/// Tailscale-style colored circle with one or two initials. Used as the menu
-/// item's `image` so we get an avatar next to each account without dragging in
-/// NSHostingView for a single decorative shape.
+/// Colored circle with one or two initials. Used as the menu item's `image`
+/// so we get an avatar next to each account without dragging in NSHostingView
+/// for a single decorative shape.
 enum AvatarImage {
     static func make(initials: String, hex: String, size: CGFloat = 18) -> NSImage {
         let img = NSImage(size: NSSize(width: size, height: size))
