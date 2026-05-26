@@ -13,6 +13,9 @@ final class StatusBarController: NSObject {
     /// mutation of `~/.claude` while we are swapping it for a fresh login.
     private var isBusy = false
     private var progressPanel: NSPanel?
+    /// Last-seen live quota per profile id, populated asynchronously by
+    /// `refreshActiveQuotaInBackground` after a switch / add / launch.
+    private var quotaCache: [String: UsageQuota] = [:]
 
     init(env: AppEnvironment) {
         self.env = env
@@ -26,6 +29,25 @@ final class StatusBarController: NSObject {
             button.imagePosition = .imageOnly
         }
         rebuildMenu()
+        refreshActiveQuotaInBackground()
+    }
+
+    /// Hits Anthropic's `/api/oauth/usage` for the active account on a
+    /// background task, then triggers a menu rebuild so the row picks up
+    /// the freshly-cached quota. Best-effort: failures are silent.
+    private func refreshActiveQuotaInBackground() {
+        guard let activeID = (try? env.store.activeProfileID()) ?? nil,
+              let profile = try? env.store.load(id: activeID) else { return }
+        let service = profile.keychainBackupService
+        let remote = env.remoteUsage
+        Task.detached { [weak self] in
+            let quota = try? await remote.quota(forKeychainService: service)
+            await MainActor.run { [weak self] in
+                guard let self = self, let quota = quota else { return }
+                self.quotaCache[activeID] = quota
+                self.rebuildMenu()
+            }
+        }
     }
 
     // MARK: - Menu
@@ -136,6 +158,10 @@ final class StatusBarController: NSObject {
         let parts: [String] = {
             var s = [profile.emailAddress]
             if let plan = profile.planLabel, !plan.isEmpty { s.append(plan) }
+            if let quota = quotaCache[profile.id] {
+                s.append("5h \(Self.percent(quota.fiveHourUtilization))")
+                s.append("7d \(Self.percent(quota.sevenDayUtilization))")
+            }
             if let summary = env.usage.summary(forProfileID: profile.id),
                summary.totalSessions > 0 {
                 s.append(
@@ -163,6 +189,13 @@ final class StatusBarController: NSObject {
         return "\(n)"
     }
 
+    /// Quota utilization (already a percentage from the API) formatted compactly.
+    private static func percent(_ v: Double) -> String {
+        if v <= 0 { return "0%" }
+        if v >= 10 { return "\(Int(v.rounded()))%" }
+        return String(format: "%.1f%%", v)
+    }
+
     // MARK: - Actions
 
     @objc private func profileClicked(_ sender: NSMenuItem) {
@@ -174,6 +207,7 @@ final class StatusBarController: NSObject {
         do {
             try env.engine.switchTo(profileID: id, force: force)
             rebuildMenu()
+            refreshActiveQuotaInBackground()
         } catch SwitchError.claudeRunning {
             confirmAndForceSwitch(to: id)
         } catch {
@@ -209,6 +243,7 @@ final class StatusBarController: NSObject {
         do {
             if let profile = try env.migrator.migrateCurrentAccountIfNeeded() {
                 rebuildMenu()
+                refreshActiveQuotaInBackground()
                 let done = NSAlert()
                 done.messageText = "Adopted \(profile.emailAddress)"
                 done.informativeText =
@@ -258,6 +293,7 @@ final class StatusBarController: NSObject {
                 self.rebuildMenu()
                 switch result {
                 case .success(let profile):
+                    self.refreshActiveQuotaInBackground()
                     let done = NSAlert()
                     done.messageText = "Added \(profile.emailAddress)"
                     done.informativeText =

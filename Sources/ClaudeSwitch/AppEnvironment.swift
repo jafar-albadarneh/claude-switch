@@ -14,6 +14,7 @@ final class AppEnvironment {
     let migrator: SetupMigrator
     let addAccount: AddAccountFlow
     let usage: UsageService
+    let remoteUsage: RemoteUsageService
     let account: String
     let diagnosticLog: DiagnosticLog
 
@@ -64,6 +65,7 @@ final class AppEnvironment {
         self.migrator = migrator
         self.addAccount = addAccount
         self.usage = UsageService(paths: paths)
+        self.remoteUsage = RemoteUsageService(keychain: keychain, account: account)
         self.account = account
         self.diagnosticLog = diagnosticLog
     }
