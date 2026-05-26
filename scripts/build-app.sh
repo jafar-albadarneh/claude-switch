@@ -16,13 +16,18 @@ RESOURCES_DIR="$CONTENTS/Resources"
 
 echo "==> swift build -c $CONFIG --product $EXEC_NAME"
 swift build -c "$CONFIG" --product "$EXEC_NAME"
+echo "==> swift build -c $CONFIG --product claude-switch"
+swift build -c "$CONFIG" --product "claude-switch"
 
-BIN_PATH="$(swift build -c "$CONFIG" --product "$EXEC_NAME" --show-bin-path)/$EXEC_NAME"
+BIN_DIR="$(swift build -c "$CONFIG" --product "$EXEC_NAME" --show-bin-path)"
+BIN_PATH="$BIN_DIR/$EXEC_NAME"
+CLI_PATH="$BIN_DIR/claude-switch"
 
 echo "==> Assembling $APP_DIR"
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/$EXEC_NAME"
+cp "$CLI_PATH" "$MACOS_DIR/claude-switch"
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
 if [[ -f "$ROOT/Resources/AppIcon.icns" ]]; then
     cp "$ROOT/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"

@@ -130,6 +130,31 @@ do {
         let rc = home.appendingPathComponent(shell == .zsh ? ".zshrc" : ".bashrc")
         try ShellHookInstaller.install(shell, rcFile: rc)
         print("Installed Claude Switch hook into \(rc.path).")
+
+        // Symlink ~/.local/bin/claude-switch -> the running binary so the
+        // shell hook can find us. If the .app moves, re-run install.
+        let binDir = home.appendingPathComponent(".local/bin")
+        try FileManager.default.createDirectory(
+            at: binDir, withIntermediateDirectories: true)
+        let symlink = binDir.appendingPathComponent("claude-switch")
+        let runningBinary = URL(fileURLWithPath:
+            Bundle.main.executablePath ?? CommandLine.arguments[0])
+            .resolvingSymlinksInPath()
+        try? FileManager.default.removeItem(at: symlink)
+        try FileManager.default.createSymbolicLink(
+            at: symlink, withDestinationURL: runningBinary)
+        print("Linked \(symlink.path) → \(runningBinary.path).")
+
+        let pathParts = (ProcessInfo.processInfo.environment["PATH"] ?? "")
+            .components(separatedBy: ":")
+        if !pathParts.contains(binDir.path) {
+            printToStderr("""
+
+                Note: \(binDir.path) is not currently on your $PATH.
+                Add this above the Claude Switch marker block in \(rc.path):
+                  export PATH="$HOME/.local/bin:$PATH"
+                """)
+        }
         print("Reopen your terminals or `source \(rc.path)` to activate.")
         exit(0)
 
@@ -143,7 +168,14 @@ do {
                 removed = true
             }
         }
-        if !removed { print("No Claude Switch hook found in any shellrc.") }
+        let symlink = home.appendingPathComponent(".local/bin/claude-switch")
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: symlink.path),
+           (attrs[.type] as? FileAttributeType) == .typeSymbolicLink {
+            try? FileManager.default.removeItem(at: symlink)
+            print("Removed \(symlink.path).")
+            removed = true
+        }
+        if !removed { print("No Claude Switch shell integration found.") }
         exit(0)
 
     case "which":
