@@ -103,6 +103,13 @@ final class StatusBarController: NSObject {
         showLog.target = self
         menu.addItem(showLog)
 
+        let launch = NSMenuItem(
+            title: "Launch at Login", action: #selector(toggleLaunchAtLogin),
+            keyEquivalent: "")
+        launch.target = self
+        launch.state = LaunchAtLogin.isEnabled ? .on : .off
+        menu.addItem(launch)
+
         menu.addItem(.separator())
 
         let quit = NSMenuItem(
@@ -338,6 +345,15 @@ final class StatusBarController: NSObject {
             if alert.runModal() == .alertFirstButtonReturn {
                 attemptRemove(id: id, force: true)
             }
+        } catch {
+            presentError(error)
+        }
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        do {
+            try LaunchAtLogin.setEnabled(!LaunchAtLogin.isEnabled)
+            rebuildMenu()
         } catch {
             presentError(error)
         }
