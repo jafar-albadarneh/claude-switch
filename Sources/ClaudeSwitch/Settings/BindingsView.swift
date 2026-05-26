@@ -3,9 +3,9 @@ import UniformTypeIdentifiers
 import ClaudeSwitchCore
 
 /// The polished bindings management window. Pure SwiftUI, hosted in an
-/// `NSWindow` by `BindingsWindowController`.
+/// `NSWindow` by `SettingsWindowController`.
 struct BindingsView: View {
-    @ObservedObject var viewModel: BindingsViewModel
+    @ObservedObject var viewModel: SettingsViewModel
     @State private var isTargetedByDrop: Bool = false
 
     var body: some View {
@@ -151,7 +151,7 @@ struct BindingsView: View {
         panel.prompt = "Bind"
         panel.message = "Pick a folder to bind. Any sub-path under it will use the chosen account."
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        viewModel.add(
+        viewModel.addBinding(
             path: url.path,
             profileID: firstProfile.id)
     }
@@ -167,7 +167,7 @@ struct BindingsView: View {
                 guard FileManager.default.fileExists(
                     atPath: url.path, isDirectory: &isDir), isDir.boolValue else { return }
                 Task { @MainActor in
-                    viewModel.add(path: url.path, profileID: firstProfile.id)
+                    viewModel.addBinding(path: url.path, profileID: firstProfile.id)
                 }
             }
         }
@@ -178,7 +178,7 @@ struct BindingsView: View {
 // MARK: - Row
 
 private struct BindingRow: View {
-    @ObservedObject var viewModel: BindingsViewModel
+    @ObservedObject var viewModel: SettingsViewModel
     let binding: RepoBinding
     @State private var isHovering: Bool = false
     @State private var labelDraft: String = ""
@@ -207,7 +207,7 @@ private struct BindingRow: View {
             Menu {
                 ForEach(viewModel.profiles) { profile in
                     Button {
-                        viewModel.setProfile(
+                        viewModel.setBindingProfile(
                             forPrefix: binding.prefix, profileID: profile.id)
                     } label: {
                         HStack {
@@ -246,7 +246,7 @@ private struct BindingRow: View {
             .fixedSize()
 
             Button(role: .destructive) {
-                viewModel.remove(prefix: binding.prefix)
+                viewModel.removeBinding(prefix: binding.prefix)
             } label: {
                 Image(systemName: "trash")
                     .font(.system(size: 12))

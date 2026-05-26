@@ -16,12 +16,12 @@ final class StatusBarController: NSObject {
     /// Last-seen live quota per profile id, populated asynchronously by
     /// `refreshActiveQuotaInBackground` after a switch / add / launch.
     private var quotaCache: [String: UsageQuota] = [:]
-    private let bindingsWindow: BindingsWindowController
+    private let settingsWindow: SettingsWindowController
 
     init(env: AppEnvironment) {
         self.env = env
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        bindingsWindow = BindingsWindowController(env: env)
+        settingsWindow = SettingsWindowController(env: env)
         super.init()
 
         if let button = statusItem.button {
@@ -548,7 +548,7 @@ final class StatusBarController: NSObject {
     }
 
     @objc private func showBindingsWindow() {
-        bindingsWindow.showWindow()
+        settingsWindow.showWindow()
     }
 
     @objc private func toggleShellIntegration() {
