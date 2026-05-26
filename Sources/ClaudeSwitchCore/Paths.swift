@@ -20,6 +20,7 @@ public struct Paths {
     public var profilesDir: URL { switchRoot.appendingPathComponent("profiles") }
     public var stateFile: URL { switchRoot.appendingPathComponent("state.json") }
     public var backupsDir: URL { switchRoot.appendingPathComponent("backups") }
+    public var bindingsFile: URL { switchRoot.appendingPathComponent("bindings.json") }
 
     // Per-profile storage.
     public func profileDir(_ id: String) -> URL {
