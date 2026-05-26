@@ -63,6 +63,11 @@ Click **Always Allow** so future switches are silent.
 - **Launch at Login** — checkable; backed by `SMAppService.mainApp`. Toggle to
   enable; the system surfaces the entry under System Settings → General →
   Login Items.
+- **Auto-switch when 95% depleted** — checkable; default off. When on, polls
+  `/api/oauth/usage` for every profile every 5 minutes and switches to the
+  profile with the most headroom whenever the active account crosses 95% on
+  the 5-hour or 7-day window. Skipped while a `claude` process is running.
+  Pops a confirmation alert after the switch.
 - **Reveal Profiles in Finder** — opens `~/.claude-switch/`.
 
 ## Layout on disk
