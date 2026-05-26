@@ -109,38 +109,38 @@ spctl --assess --type execute -vv ClaudeSwitch.app
 #         source=Notarized Developer ID
 ```
 
-### 3. Cut the GitHub release
+### 3. Publish to GitHub and the Homebrew tap
+
+One command:
 
 ```sh
-git tag v0.1.0
-git push origin v0.1.0
+scripts/publish-release.sh
 ```
 
-On github.com, create a Release pointing at the `v0.1.0` tag. Upload the
-zip from `build/`. Paste a short changelog in the body.
+That tags `vX.Y.Z` locally, pushes the tag, creates the GitHub Release
+with the zip attached (notes auto-generated from `git log` since the
+previous tag), then clones the Homebrew tap into `build/homebrew-tap`,
+bumps `version` + `sha256` in `Casks/claude-switch.rb`, commits, and
+pushes.
 
-### 4. Update the Homebrew tap
-
-In the `jafar-albadarneh/homebrew-tap` clone:
-
-```ruby
-# Casks/claude-switch.rb
-cask "claude-switch" do
-  version "0.1.0"
-  sha256 "<the SHA256 release.sh printed>"
-  ...
-end
-```
-
-Commit and push. Within seconds, anyone can install or upgrade with:
+To write your own release notes, pass a file:
 
 ```sh
-brew tap jafar-albadarneh/tap       # one-time
-brew install --cask claude-switch
-brew upgrade --cask claude-switch
+scripts/publish-release.sh --notes-file CHANGELOG-0.1.1.md
 ```
 
-### 5. Verify from a clean install
+To create the GitHub Release as a draft (and skip the tap update so users
+don't see the cask point at a hidden download):
+
+```sh
+scripts/publish-release.sh --draft
+```
+
+The script bails loudly on conflict (tag exists, release exists, zip
+missing, gh not authenticated) without modifying anything, so re-running
+after fixing the cause is safe.
+
+### 4. Verify from a clean install
 
 ```sh
 brew uninstall --cask --zap claude-switch 2>/dev/null || true
