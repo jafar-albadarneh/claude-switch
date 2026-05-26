@@ -1,10 +1,8 @@
 import Foundation
 
-/// Top-level namespace for the Claude Switch core engine.
-///
-/// The core is intentionally UI-free so it can be unit tested against a fake
-/// home directory and an in-memory keychain. The app target (`ClaudeSwitch`)
-/// depends on this library and adds the AppKit/SwiftUI menu bar shell.
-public enum ClaudeSwitchCore {
+/// Version identifier for the Claude Switch core engine. The enum used to
+/// be called `ClaudeSwitchCore` but that collided with the module name once
+/// we needed to qualify nested types from app code (e.g. `ClaudeSwitchCore.Binding`).
+public enum CoreInfo {
     public static let version = "0.1.0"
 }

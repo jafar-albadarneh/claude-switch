@@ -16,10 +16,12 @@ final class StatusBarController: NSObject {
     /// Last-seen live quota per profile id, populated asynchronously by
     /// `refreshActiveQuotaInBackground` after a switch / add / launch.
     private var quotaCache: [String: UsageQuota] = [:]
+    private let bindingsWindow: BindingsWindowController
 
     init(env: AppEnvironment) {
         self.env = env
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        bindingsWindow = BindingsWindowController(env: env)
         super.init()
 
         if let button = statusItem.button {
@@ -127,6 +129,14 @@ final class StatusBarController: NSObject {
             "Move the active account's data back to ~/.claude as a regular directory " +
             "and stop tracking it in Claude Switch."
         menu.addItem(unmanage)
+
+        menu.addItem(.separator())
+
+        let bindings = NSMenuItem(
+            title: "Manage Repo Bindings…",
+            action: #selector(showBindingsWindow), keyEquivalent: "")
+        bindings.target = self
+        menu.addItem(bindings)
 
         menu.addItem(.separator())
 
@@ -535,6 +545,10 @@ final class StatusBarController: NSObject {
         } catch {
             presentError(error)
         }
+    }
+
+    @objc private func showBindingsWindow() {
+        bindingsWindow.showWindow()
     }
 
     @objc private func toggleShellIntegration() {

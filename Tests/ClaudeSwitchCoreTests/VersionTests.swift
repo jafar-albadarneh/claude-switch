@@ -3,6 +3,6 @@ import XCTest
 
 final class VersionTests: XCTestCase {
     func testVersionIsSet() {
-        XCTAssertFalse(ClaudeSwitchCore.version.isEmpty)
+        XCTAssertFalse(CoreInfo.version.isEmpty)
     }
 }
