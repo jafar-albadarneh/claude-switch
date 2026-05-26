@@ -53,16 +53,25 @@ do {
         guard args.count >= 3 else {
             printToStderr("usage: claude-switch ensure-for <path>"); exit(2)
         }
+        // Binding-driven switching: the user's intent is explicit (they
+        // bound the folder and just cd'd into it), so the running-Claude
+        // guard does NOT apply here. In practice the user almost always
+        // has a Claude process alive somewhere, and gating on that would
+        // make the feature unfireable. The engine's own guard is bypassed
+        // via force: true; the menu's manual-switch path keeps both.
         let engine = SwitchEngine(
             paths: paths, store: profileStore, keychain: keychain, account: account,
-            isClaudeRunning: { claudeCLI.isClaudeRunning() })
+            isClaudeRunning: { false })
         let applier = BindingsApplier(
             bindingsStore: bindingsStore, profileStore: profileStore,
-            switcher: { try engine.switchTo(profileID: $0) },
-            isClaudeRunning: { claudeCLI.isClaudeRunning() })
+            switcher: { try engine.switchTo(profileID: $0, force: true) },
+            isClaudeRunning: { false })
         let decision = try applier.apply(forPath: args[2])
         if case .switched(_, let email) = decision {
-            printToStderr("→ Claude Switch: switched to \(email)")
+            // stdout, not stderr — the shell hook redirects stderr to
+            // /dev/null. A one-liner on stdout shows up just above the
+            // user's next prompt so they can see the switch happened.
+            print("→ Claude Switch: switched to \(email)")
         }
         exit(0)
 
