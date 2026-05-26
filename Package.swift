@@ -8,6 +8,7 @@ let package = Package(
     ],
     products: [
         .executable(name: "ClaudeSwitch", targets: ["ClaudeSwitch"]),
+        .executable(name: "claude-switch", targets: ["claude-switch"]),
         .library(name: "ClaudeSwitchCore", targets: ["ClaudeSwitchCore"]),
     ],
     targets: [
@@ -17,6 +18,11 @@ let package = Package(
         ),
         .executableTarget(
             name: "ClaudeSwitch",
+            dependencies: ["ClaudeSwitchCore"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .executableTarget(
+            name: "claude-switch",
             dependencies: ["ClaudeSwitchCore"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
