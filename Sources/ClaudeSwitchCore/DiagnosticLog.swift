@@ -19,7 +19,7 @@ public final class DiagnosticLog {
             guard let data = line.data(using: .utf8) else { return }
             ensureParentDir()
             if let handle = try? FileHandle(forWritingTo: url) {
-                try? handle.seekToEnd()
+                _ = try? handle.seekToEnd()
                 try? handle.write(contentsOf: data)
                 try? handle.close()
             } else {
