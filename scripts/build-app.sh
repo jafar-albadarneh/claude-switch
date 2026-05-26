@@ -47,10 +47,20 @@ if [[ -z "$IDENTITY" ]]; then
 fi
 if [[ -n "$IDENTITY" ]]; then
     echo "==> Codesigning with: $IDENTITY"
+    # Sign nested Mach-O binaries first. The outer codesign on the .app
+    # only covers Contents/MacOS/<exec>; sibling binaries like the CLI
+    # are NOT recursed into. Apple's notary service rejects bundles with
+    # any unsigned-or-non-hardened binary inside, so we sign each one
+    # with hardened runtime + secure timestamp, then seal the bundle.
+    codesign --force --options runtime --timestamp \
+        --sign "$IDENTITY" "$MACOS_DIR/claude-switch"
     codesign --force --options runtime --timestamp \
         --sign "$IDENTITY" "$APP_DIR"
+    codesign --verify --deep --strict --verbose=2 "$APP_DIR" >/dev/null 2>&1 \
+        || { echo "Error: codesign verify --deep failed" >&2; exit 1; }
 else
     echo "==> Codesigning (ad-hoc, run-locally)"
+    codesign --force --sign - "$MACOS_DIR/claude-switch"
     codesign --force --sign - "$APP_DIR"
 fi
 
