@@ -7,6 +7,7 @@ public enum SwitchError: Error, Equatable {
     case claudeRunning
     case liveClaudeDirNotSymlink
     case symlinkSwapFailed(code: Int32)
+    case notActive(String)
 }
 
 /// Orchestrates switching the machine's active Claude account.
@@ -40,6 +41,38 @@ public final class SwitchEngine {
         self.account = account
         self.activeKeychainService = activeKeychainService
         self.isClaudeRunning = isClaudeRunning
+    }
+
+    /// Hands the active profile's data back to the canonical `~/.claude`
+    /// location as a regular directory and stops managing it. ~/.claude.json
+    /// and the active Keychain item are left in place so the account stays
+    /// signed in. After this, Claude Switch no longer tracks this account.
+    ///
+    /// Only works on the *active* profile so we never silently destroy a
+    /// non-active account's saved world.
+    public func unmanage(profileID: String, force: Bool = false) throws {
+        let active = try store.activeProfileID()
+        guard active == profileID else {
+            throw SwitchError.notActive(profileID)
+        }
+        if isClaudeRunning() && !force {
+            throw SwitchError.claudeRunning
+        }
+
+        // Replace the ~/.claude symlink with the profile's dot-claude dir.
+        try? fileManager.removeItem(at: paths.liveClaudeDir)
+        let src = paths.profileDotClaude(profileID)
+        if fileManager.fileExists(atPath: src.path) {
+            try fileManager.moveItem(at: src, to: paths.liveClaudeDir)
+        }
+
+        // Clean up profile metadata + backup Keychain item; keep the active
+        // Keychain item and ~/.claude.json so the account stays signed in.
+        let profile = try? store.load(id: profileID)
+        let backupService = profile?.keychainBackupService ?? "claude-switch:\(profileID)"
+        try? keychain.delete(service: backupService, account: account)
+        try store.deleteProfile(id: profileID)
+        try store.setActiveProfileID(nil)
     }
 
     /// Removes a saved profile. If the profile is currently active, the live

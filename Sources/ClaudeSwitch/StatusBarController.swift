@@ -89,6 +89,16 @@ final class StatusBarController: NSObject {
         remove.isEnabled = !isBusy && !profiles.isEmpty
         menu.addItem(remove)
 
+        let unmanage = NSMenuItem(
+            title: "Stop managing this account…",
+            action: #selector(unmanageClicked), keyEquivalent: "")
+        unmanage.target = self
+        unmanage.isEnabled = !isBusy && activeID != nil
+        unmanage.toolTip =
+            "Move the active account's data back to ~/.claude as a regular directory " +
+            "and stop tracking it in Claude Switch."
+        menu.addItem(unmanage)
+
         menu.addItem(.separator())
 
         let reveal = NSMenuItem(
@@ -344,6 +354,49 @@ final class StatusBarController: NSObject {
             alert.addButton(withTitle: "Cancel")
             if alert.runModal() == .alertFirstButtonReturn {
                 attemptRemove(id: id, force: true)
+            }
+        } catch {
+            presentError(error)
+        }
+    }
+
+    @objc private func unmanageClicked() {
+        guard let activeID = (try? env.store.activeProfileID()) ?? nil else { return }
+        let label: String = {
+            if let p = try? env.store.load(id: activeID) {
+                return p.displayName ?? p.emailAddress
+            }
+            return activeID
+        }()
+
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Stop managing \(label)?"
+        alert.informativeText =
+            "Claude Switch will move this account's data back to ~/.claude as a regular " +
+            "directory and stop tracking it. You'll stay signed in. Re-adopt later if " +
+            "you want to manage it again."
+        alert.addButton(withTitle: "Stop Managing")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        attemptUnmanage(id: activeID, force: false)
+    }
+
+    private func attemptUnmanage(id: String, force: Bool) {
+        do {
+            try env.engine.unmanage(profileID: id, force: force)
+            rebuildMenu()
+        } catch SwitchError.claudeRunning {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = "A Claude Code session is running."
+            alert.informativeText =
+                "Moving ~/.claude while a session is open is risky."
+            alert.addButton(withTitle: "Stop Managing Anyway")
+            alert.addButton(withTitle: "Cancel")
+            if alert.runModal() == .alertFirstButtonReturn {
+                attemptUnmanage(id: id, force: true)
             }
         } catch {
             presentError(error)

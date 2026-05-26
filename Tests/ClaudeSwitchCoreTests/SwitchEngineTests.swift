@@ -188,6 +188,72 @@ final class SwitchEngineTests: XCTestCase {
         XCTAssertEqual(try store.activeProfileID(), "A")
     }
 
+    func testUnmanageReplacesSymlinkWithRealDirectoryAndKeepsLiveJSON() throws {
+        let paths = makeTempHome(self)
+        let store = ProfileStore(paths: paths)
+        let kc = InMemoryKeychain()
+        let engine = makeEngine(paths, store, kc)
+        try seedProfile(store: store, paths: paths, keychain: kc, account: "me",
+                        id: "A", claudeJSON: #"{"who":"A"}"#, token: "tokA",
+                        marker: "plugins-and-stuff")
+        try engine.switchTo(profileID: "A")
+        let liveJSONBefore = try String(contentsOf: paths.liveClaudeJSON, encoding: .utf8)
+        let liveTokenBefore = try kc.read(service: activeService, account: "me")
+
+        try engine.unmanage(profileID: "A")
+
+        // ~/.claude is a regular directory again, with the profile's data in it.
+        var isDir: ObjCBool = false
+        let exists = FileManager.default.fileExists(
+            atPath: paths.liveClaudeDir.path, isDirectory: &isDir)
+        XCTAssertTrue(exists)
+        XCTAssertTrue(isDir.boolValue)
+        let symlinkType = (try? FileManager.default.attributesOfItem(
+            atPath: paths.liveClaudeDir.path))?[.type] as? FileAttributeType
+        XCTAssertNotEqual(symlinkType, .typeSymbolicLink)
+        XCTAssertEqual(
+            try String(contentsOf: paths.liveClaudeDir.appendingPathComponent("marker.txt"),
+                       encoding: .utf8),
+            "plugins-and-stuff")
+        // Live ~/.claude.json and active Keychain item left in place.
+        XCTAssertEqual(try String(contentsOf: paths.liveClaudeJSON, encoding: .utf8),
+                       liveJSONBefore)
+        XCTAssertEqual(try kc.read(service: activeService, account: "me"), liveTokenBefore)
+        // Profile metadata + backup item cleaned up.
+        XCTAssertFalse(FileManager.default.fileExists(atPath: paths.profileDir("A").path))
+        XCTAssertNil(try kc.read(service: "claude-switch:A", account: "me"))
+        XCTAssertNil(try store.activeProfileID())
+    }
+
+    func testUnmanageThrowsWhenProfileIsNotActive() throws {
+        let paths = makeTempHome(self)
+        let store = ProfileStore(paths: paths)
+        let kc = InMemoryKeychain()
+        let engine = makeEngine(paths, store, kc)
+        try seedProfile(store: store, paths: paths, keychain: kc, account: "me",
+                        id: "A", claudeJSON: "{}", token: "tokA")
+        XCTAssertThrowsError(try engine.unmanage(profileID: "A")) {
+            XCTAssertEqual($0 as? SwitchError, .notActive("A"))
+        }
+    }
+
+    func testUnmanageThrowsWhenClaudeRunningAndNotForced() throws {
+        let paths = makeTempHome(self)
+        let store = ProfileStore(paths: paths)
+        let kc = InMemoryKeychain()
+        let setup = SwitchEngine(
+            paths: paths, store: store, keychain: kc, account: "me",
+            activeKeychainService: activeService, isClaudeRunning: { false })
+        try seedProfile(store: store, paths: paths, keychain: kc, account: "me",
+                        id: "A", claudeJSON: "{}", token: "tokA")
+        try setup.switchTo(profileID: "A")
+        let noisy = makeEngine(paths, store, kc, claudeRunning: true)
+        XCTAssertThrowsError(try noisy.unmanage(profileID: "A")) {
+            XCTAssertEqual($0 as? SwitchError, .claudeRunning)
+        }
+        XCTAssertEqual(try store.activeProfileID(), "A")
+    }
+
     func testRollsBackLiveStateWhenActivateFails() throws {
         let paths = makeTempHome(self)
         let store = ProfileStore(paths: paths)
