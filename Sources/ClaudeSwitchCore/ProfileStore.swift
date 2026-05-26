@@ -45,35 +45,14 @@ public final class ProfileStore {
     }
 
     public func activeProfileID() throws -> String? {
-        try readState().activeProfileID
+        guard fileManager.fileExists(atPath: paths.stateFile.path) else { return nil }
+        let data = try Data(contentsOf: paths.stateFile)
+        return try Self.decoder.decode(SwitchState.self, from: data).activeProfileID
     }
 
     public func setActiveProfileID(_ id: String?) throws {
-        try mutateState { $0.activeProfileID = id }
-    }
-
-    public func autoSwitchEnabled() throws -> Bool {
-        try readState().autoSwitchEnabled ?? false
-    }
-
-    public func setAutoSwitchEnabled(_ enabled: Bool) throws {
-        try mutateState { $0.autoSwitchEnabled = enabled }
-    }
-
-    private func readState() throws -> SwitchState {
-        guard fileManager.fileExists(atPath: paths.stateFile.path) else {
-            return SwitchState()
-        }
-        let data = try Data(contentsOf: paths.stateFile)
-        return try Self.decoder.decode(SwitchState.self, from: data)
-    }
-
-    private func mutateState(_ block: (inout SwitchState) -> Void) throws {
-        try fileManager.createDirectory(
-            at: paths.switchRoot, withIntermediateDirectories: true)
-        var state = try readState()
-        block(&state)
-        let data = try Self.encoder.encode(state)
+        try fileManager.createDirectory(at: paths.switchRoot, withIntermediateDirectories: true)
+        let data = try Self.encoder.encode(SwitchState(activeProfileID: id))
         try data.write(to: paths.stateFile, options: .atomic)
     }
 
@@ -93,9 +72,7 @@ public final class ProfileStore {
     static let decoder = JSONDecoder()
 }
 
-/// Persisted state for Claude Switch. New optional fields can be added here
-/// without breaking older state.json files because every field is optional.
+/// Persisted pointer to the active profile.
 struct SwitchState: Codable {
     var activeProfileID: String?
-    var autoSwitchEnabled: Bool?
 }

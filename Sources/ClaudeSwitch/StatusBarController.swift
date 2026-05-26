@@ -16,12 +16,10 @@ final class StatusBarController: NSObject {
     /// Last-seen live quota per profile id, populated asynchronously by
     /// `refreshActiveQuotaInBackground` after a switch / add / launch.
     private var quotaCache: [String: UsageQuota] = [:]
-    private let autoSwitch: AutoSwitchController
 
     init(env: AppEnvironment) {
         self.env = env
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        autoSwitch = AutoSwitchController(env: env)
         super.init()
 
         if let button = statusItem.button {
@@ -30,24 +28,8 @@ final class StatusBarController: NSObject {
                 accessibilityDescription: "Claude Switch")
             button.imagePosition = .imageOnly
         }
-        autoSwitch.onSwitched = { [weak self] profile in
-            self?.handleAutoSwitch(to: profile)
-        }
         rebuildMenu()
         refreshActiveQuotaInBackground()
-        autoSwitch.start()
-    }
-
-    private func handleAutoSwitch(to profile: Profile) {
-        rebuildMenu()
-        refreshActiveQuotaInBackground()
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = "Auto-switched to \(profile.shownName)"
-        alert.informativeText =
-            "Your previous account crossed the auto-switch threshold. The next " +
-            "`claude` you run will use \(profile.emailAddress)."
-        alert.runModal()
     }
 
     /// Hits Anthropic's `/api/oauth/usage` for the active account on a
@@ -166,18 +148,6 @@ final class StatusBarController: NSObject {
         launch.target = self
         launch.state = LaunchAtLogin.isEnabled ? .on : .off
         menu.addItem(launch)
-
-        let auto = NSMenuItem(
-            title: "Auto-switch when 95% depleted",
-            action: #selector(toggleAutoSwitch),
-            keyEquivalent: "")
-        auto.target = self
-        auto.state = autoSwitch.isEnabled ? .on : .off
-        auto.toolTip =
-            "Every 5 minutes, check the live 5h/7d quota for each profile. " +
-            "If the active one is at 95% or more, switch to the alternative " +
-            "with the most headroom. Skipped automatically while `claude` is running."
-        menu.addItem(auto)
 
         menu.addItem(.separator())
 
@@ -545,15 +515,6 @@ final class StatusBarController: NSObject {
             if alert.runModal() == .alertFirstButtonReturn {
                 attemptUnmanage(id: id, force: true)
             }
-        } catch {
-            presentError(error)
-        }
-    }
-
-    @objc private func toggleAutoSwitch() {
-        do {
-            try autoSwitch.setEnabled(!autoSwitch.isEnabled)
-            rebuildMenu()
         } catch {
             presentError(error)
         }
