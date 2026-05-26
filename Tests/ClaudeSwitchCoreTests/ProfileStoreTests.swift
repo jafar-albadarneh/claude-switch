@@ -47,6 +47,33 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertEqual(try store.activeProfileID(), "a")
     }
 
+    func testAutoSwitchEnabledDefaultsToFalse() throws {
+        let store = ProfileStore(paths: makeTempHome(self))
+        XCTAssertFalse(try store.autoSwitchEnabled())
+    }
+
+    func testSetAutoSwitchEnabledPersists() throws {
+        let store = ProfileStore(paths: makeTempHome(self))
+        try store.setAutoSwitchEnabled(true)
+        XCTAssertTrue(try store.autoSwitchEnabled())
+    }
+
+    func testSetAutoSwitchEnabledDoesNotClobberActiveProfileID() throws {
+        let store = ProfileStore(paths: makeTempHome(self))
+        try store.setActiveProfileID("X")
+        try store.setAutoSwitchEnabled(true)
+        XCTAssertEqual(try store.activeProfileID(), "X")
+        XCTAssertTrue(try store.autoSwitchEnabled())
+    }
+
+    func testSetActiveProfileIDDoesNotClobberAutoSwitch() throws {
+        let store = ProfileStore(paths: makeTempHome(self))
+        try store.setAutoSwitchEnabled(true)
+        try store.setActiveProfileID("X")
+        XCTAssertEqual(try store.activeProfileID(), "X")
+        XCTAssertTrue(try store.autoSwitchEnabled())
+    }
+
     func testDeleteProfileRemovesDirectory() throws {
         let paths = makeTempHome(self)
         let store = ProfileStore(paths: paths)
