@@ -183,7 +183,9 @@ public final class SwitchEngine {
 
     /// Captures the outgoing account's latest live state back into its profile.
     /// Crucially also re-reads the Keychain token, which Claude may have refreshed
-    /// in place while this account was active.
+    /// in place while this account was active, and re-parses identity fields out
+    /// of the freshly-saved claude.json so plan upgrades or display-name edits
+    /// flow into the row metadata.
     private func flush(profileID: String) throws {
         let profile = try store.load(id: profileID)
         if fileManager.fileExists(atPath: paths.liveClaudeJSON.path) {
@@ -194,6 +196,7 @@ public final class SwitchEngine {
             try fileManager.createDirectory(
                 at: paths.profileDir(profileID), withIntermediateDirectories: true)
             try fileManager.copyItem(at: paths.liveClaudeJSON, to: dst)
+            _ = try? store.refreshMetadata(profileID: profileID, fromClaudeJSON: dst)
         }
         if let liveToken = try keychain.read(service: activeKeychainService, account: account) {
             try keychain.write(

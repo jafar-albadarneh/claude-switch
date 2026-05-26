@@ -73,4 +73,83 @@ final class ClaudeJSONTests: XCTestCase {
         ], to: url)
         XCTAssertNil(try ClaudeJSON.readOAuthAccount(from: url)?.planLabel)
     }
+
+    // Real-world Max account shape: seatTier=null, billingType=stripe_subscription
+    // (neither carries a plan name), but organizationRateLimitTier holds the variant.
+    func testReadsMax20xFromOrganizationRateLimitTier() throws {
+        let url = makeTempHome(self).liveClaudeJSON
+        try writeJSON([
+            "oauthAccount": [
+                "emailAddress": "x@y.com",
+                "billingType": "stripe_subscription",
+                "organizationType": "claude_max",
+                "organizationRateLimitTier": "default_claude_max_20x"
+            ]
+        ], to: url)
+        XCTAssertEqual(try ClaudeJSON.readOAuthAccount(from: url)?.planLabel, "Max 20x")
+    }
+
+    func testReadsMax5xFromOrganizationRateLimitTier() throws {
+        let url = makeTempHome(self).liveClaudeJSON
+        try writeJSON([
+            "oauthAccount": [
+                "emailAddress": "x@y.com",
+                "organizationRateLimitTier": "default_claude_max_5x"
+            ]
+        ], to: url)
+        XCTAssertEqual(try ClaudeJSON.readOAuthAccount(from: url)?.planLabel, "Max 5x")
+    }
+
+    func testReadsProFromOrganizationType() throws {
+        let url = makeTempHome(self).liveClaudeJSON
+        try writeJSON([
+            "oauthAccount": [
+                "emailAddress": "x@y.com",
+                "billingType": "stripe_subscription",
+                "organizationType": "claude_pro"
+            ]
+        ], to: url)
+        XCTAssertEqual(try ClaudeJSON.readOAuthAccount(from: url)?.planLabel, "Pro")
+    }
+
+    func testReadsMaxWithoutVariantFromOrganizationType() throws {
+        let url = makeTempHome(self).liveClaudeJSON
+        try writeJSON([
+            "oauthAccount": [
+                "emailAddress": "x@y.com",
+                "organizationType": "claude_max"
+            ]
+        ], to: url)
+        XCTAssertEqual(try ClaudeJSON.readOAuthAccount(from: url)?.planLabel, "Max")
+    }
+
+    // Precedence: rate-limit tier (most detailed) beats organizationType which
+    // beats seatTier which beats billingType.
+    func testOrganizationRateLimitTierWinsOverOrganizationType() throws {
+        let url = makeTempHome(self).liveClaudeJSON
+        try writeJSON([
+            "oauthAccount": [
+                "emailAddress": "x@y.com",
+                "organizationType": "claude_max",
+                "organizationRateLimitTier": "default_claude_max_20x"
+            ]
+        ], to: url)
+        XCTAssertEqual(try ClaudeJSON.readOAuthAccount(from: url)?.planLabel, "Max 20x")
+    }
+
+    func testIgnoresNullStringValues() throws {
+        // JSONSerialization renders NSNull as null; both seatTier and
+        // userRateLimitTier come through as NSNull on real Max accounts. The
+        // parser must not blow up or accept "null" as a plan name.
+        let url = makeTempHome(self).liveClaudeJSON
+        try writeJSON([
+            "oauthAccount": [
+                "emailAddress": "x@y.com",
+                "seatTier": NSNull(),
+                "userRateLimitTier": NSNull(),
+                "organizationType": "claude_pro"
+            ]
+        ], to: url)
+        XCTAssertEqual(try ClaudeJSON.readOAuthAccount(from: url)?.planLabel, "Pro")
+    }
 }

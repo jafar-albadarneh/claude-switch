@@ -41,6 +41,10 @@ final class SettingsViewModel: ObservableObject {
     // MARK: - Reload
 
     func reload() {
+        // Backfill identity fields (plan label, display name, org) from each
+        // profile's stored claude.json. Cheap, and fixes profiles captured
+        // before the parser knew about organizationRateLimitTier / claude_max.
+        try? env.store.refreshAllMetadataFromStoredSnapshots()
         profiles = (try? env.store.allProfiles()) ?? []
         bindings = (try? bindingsStore.load()) ?? []
         activeProfileID = (try? env.store.activeProfileID()) ?? nil

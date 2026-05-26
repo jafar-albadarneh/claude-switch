@@ -63,6 +63,47 @@ public final class ProfileStore {
         }
     }
 
+    /// Re-reads the OAuth identity block out of a claude.json snapshot and
+    /// updates the saved Profile's identity fields (email, displayName,
+    /// organizationName, planLabel, accountUuid) in place. User-supplied
+    /// overrides (customName, avatarColorHex, createdAt) are preserved.
+    ///
+    /// Used to backfill metadata for profiles captured before a parser fix,
+    /// and called after every flush so the active account's plan stays current
+    /// if Anthropic upgrades the user's tier.
+    ///
+    /// No-op if the JSON file is missing or doesn't carry an oauthAccount
+    /// block. Returns the resulting profile in either case.
+    @discardableResult
+    public func refreshMetadata(profileID: String, fromClaudeJSON url: URL) throws -> Profile {
+        var profile = try load(id: profileID)
+        guard fileManager.fileExists(atPath: url.path),
+              let info = try ClaudeJSON.readOAuthAccount(from: url) else {
+            return profile
+        }
+        profile.emailAddress = info.emailAddress
+        profile.displayName = info.displayName ?? profile.displayName
+        profile.organizationName = info.organizationName ?? profile.organizationName
+        profile.accountUuid = info.accountUuid ?? profile.accountUuid
+        // planLabel: take the freshly parsed value when available, otherwise keep
+        // whatever was on disk. We never demote a known plan back to nil.
+        if let plan = info.planLabel { profile.planLabel = plan }
+        try save(profile)
+        return profile
+    }
+
+    /// Sweeps every saved profile and refreshes its metadata from that
+    /// profile's stored `claude.json` snapshot. Cheap: a handful of small
+    /// JSON files. Call from app launch / Settings reload to fix profiles
+    /// captured by older parser versions.
+    public func refreshAllMetadataFromStoredSnapshots() throws {
+        for profile in try allProfiles() {
+            _ = try? refreshMetadata(
+                profileID: profile.id,
+                fromClaudeJSON: paths.profileClaudeJSON(profile.id))
+        }
+    }
+
     static let encoder: JSONEncoder = {
         let e = JSONEncoder()
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
