@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Build a release binary and assemble a runnable ClaudeSwitch.app bundle.
+#
+# Usage: scripts/build-app.sh [debug|release]   (default: release)
+set -euo pipefail
+
+CONFIG="${1:-release}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+EXEC_NAME="ClaudeSwitch"
+APP_DIR="$ROOT/build/ClaudeSwitch.app"
+CONTENTS="$APP_DIR/Contents"
+MACOS_DIR="$CONTENTS/MacOS"
+RESOURCES_DIR="$CONTENTS/Resources"
+
+echo "==> swift build -c $CONFIG --product $EXEC_NAME"
+swift build -c "$CONFIG" --product "$EXEC_NAME"
+
+BIN_PATH="$(swift build -c "$CONFIG" --product "$EXEC_NAME" --show-bin-path)/$EXEC_NAME"
+
+echo "==> Assembling $APP_DIR"
+rm -rf "$APP_DIR"
+mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
+cp "$BIN_PATH" "$MACOS_DIR/$EXEC_NAME"
+cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
+
+echo "==> Codesigning (ad-hoc, run-locally)"
+codesign --force --sign - "$APP_DIR"
+
+echo "==> Done: $APP_DIR"
+echo "    Run with: open \"$APP_DIR\""
