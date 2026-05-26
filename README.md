@@ -35,9 +35,12 @@ Click **Always Allow** so future switches are silent.
 
 ## Menu bar features
 
-- **Account rows** — avatar (colored initials), display name, email/org/plan label,
-  checkmark on the active account. Click to switch. Switching while a `claude` process
-  is running shows a "Switch Anyway / Cancel" confirmation.
+- **Account rows** — avatar (colored initials), display name, email/plan, the
+  active account's live 5-hour and 7-day quota utilization (fetched from
+  `https://api.anthropic.com/api/oauth/usage`), per-profile message/session
+  counts from `stats-cache.json`, and a checkmark on the active account.
+  Click to switch. Switching while a `claude` process is running shows a
+  "Switch Anyway / Cancel" confirmation.
 - **Adopt current Claude account…** — first-run capture of your existing `~/.claude`
   setup as Profile 1. Moves the directory into the profiles store and replaces
   `~/.claude` with a symlink. Your Keychain item is left untouched.
@@ -115,6 +118,9 @@ of the above for the active profile and leaves the Keychain item intact.
   in-memory Keychain, and a `FakeProcessRunner`.
 - `Resources/Info.plist` — `LSUIElement=true`, bundle id, version.
 - `scripts/build-app.sh` — assembles and ad-hoc signs `ClaudeSwitch.app`.
+- `scripts/generate-icon.sh` — regenerates `Resources/AppIcon.icns` from the
+  brand design (gradient + white switch glyph) using a one-off Swift renderer
+  + `sips` + `iconutil`. The committed `.icns` is what Finder/Dock pick up.
 
 ## Known limitations
 
