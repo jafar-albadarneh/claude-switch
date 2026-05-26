@@ -2,6 +2,12 @@
 # Build a release binary and assemble a runnable ClaudeSwitch.app bundle.
 #
 # Usage: scripts/build-app.sh [debug|release]   (default: release)
+#
+# Signing: if a "Developer ID Application" certificate is present in the
+# default keychain, the bundle is signed with it (the production-distribution
+# identity). Otherwise we fall back to ad-hoc signing, which is fine for
+# local installs but not for redistribution. Override with the CODESIGN_IDENTITY
+# env var to force a specific identity.
 set -euo pipefail
 
 CONFIG="${1:-release}"
@@ -33,8 +39,20 @@ if [[ -f "$ROOT/Resources/AppIcon.icns" ]]; then
     cp "$ROOT/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 fi
 
-echo "==> Codesigning (ad-hoc, run-locally)"
-codesign --force --sign - "$APP_DIR"
+# Pick signing identity: explicit env var > Developer ID Application > ad-hoc.
+IDENTITY="${CODESIGN_IDENTITY:-}"
+if [[ -z "$IDENTITY" ]]; then
+    IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
+        | awk -F'"' '/Developer ID Application/ { print $2; exit }')"
+fi
+if [[ -n "$IDENTITY" ]]; then
+    echo "==> Codesigning with: $IDENTITY"
+    codesign --force --options runtime --timestamp \
+        --sign "$IDENTITY" "$APP_DIR"
+else
+    echo "==> Codesigning (ad-hoc, run-locally)"
+    codesign --force --sign - "$APP_DIR"
+fi
 
 echo "==> Done: $APP_DIR"
 echo "    Run with: open \"$APP_DIR\""

@@ -7,6 +7,9 @@ Each account is a fully isolated world: its own projects, conversation history, 
 servers, settings, plugins, skills, and login. Click an account in the menu bar to make
 the whole machine use it.
 
+> Claude Switch is an independent open-source project. It is not affiliated with,
+> endorsed by, or sponsored by Anthropic.
+
 ## How it works
 
 Claude Code stores its login tokens in the macOS Keychain (item `Claude Code-credentials`)
@@ -20,18 +23,37 @@ copied in and out (Claude rewrites it constantly, so a symlink would get clobber
 Backups are taken before every mutation, and a failed switch rolls back to the
 captured pre-call state.
 
-## Build and run
+## Install
 
-Requires Xcode 16+ (Swift 6) on macOS 14+.
+Requires macOS 14+.
 
 ```sh
-swift test                # 78 engine unit tests
-scripts/build-app.sh      # assembles build/ClaudeSwitch.app, ad-hoc signed
-open build/ClaudeSwitch.app
+brew tap jafar-albadarneh/tap
+brew install --cask claude-switch
 ```
+
+That drops a notarized `ClaudeSwitch.app` into `/Applications` and puts the bundled
+`claude-switch` CLI on your `PATH`. Launch from Spotlight, then click the menu bar
+icon to add your first account.
 
 The first time the app reads the Keychain it will pop one macOS permission prompt.
 Click **Always Allow** so future switches are silent.
+
+### Build from source
+
+If you want to hack on it or install without Homebrew, you'll need Xcode Command
+Line Tools (`xcode-select --install`):
+
+```sh
+git clone https://github.com/jafar-albadarneh/claude-switch.git
+cd claude-switch
+scripts/install.sh                # build, install to /Applications, launch
+# or
+scripts/build-app.sh              # build only, output to build/ClaudeSwitch.app
+swift test                        # engine unit tests
+```
+
+`scripts/install.sh` signs with a Developer ID cert if present, ad-hoc otherwise.
 
 ## Menu bar features
 
@@ -117,7 +139,11 @@ of the above for the active profile and leaves the Keychain item intact.
 - `Tests/ClaudeSwitchCoreTests/` — engine unit tests against a temp `HOME`,
   in-memory Keychain, and a `FakeProcessRunner`.
 - `Resources/Info.plist` — `LSUIElement=true`, bundle id, version.
-- `scripts/build-app.sh` — assembles and ad-hoc signs `ClaudeSwitch.app`.
+- `scripts/build-app.sh` — assembles `ClaudeSwitch.app`. Signs with the first
+  available Developer ID Application cert (override via `CODESIGN_IDENTITY`),
+  ad-hoc otherwise.
+- `scripts/install.sh` — full install: build, stop running instance, copy to
+  `/Applications`, symlink CLI into `~/.local/bin`, launch.
 - `scripts/generate-icon.sh` — regenerates `Resources/AppIcon.icns` from the
   brand design (gradient + white switch glyph) using a one-off Swift renderer
   + `sips` + `iconutil`. The committed `.icns` is what Finder/Dock pick up.
