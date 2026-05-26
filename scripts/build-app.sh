@@ -24,6 +24,9 @@ rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/$EXEC_NAME"
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
+if [[ -f "$ROOT/Resources/AppIcon.icns" ]]; then
+    cp "$ROOT/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
+fi
 
 echo "==> Codesigning (ad-hoc, run-locally)"
 codesign --force --sign - "$APP_DIR"
