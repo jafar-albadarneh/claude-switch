@@ -9,7 +9,9 @@ import ClaudeSwitchCore
 @MainActor
 final class SettingsWindowController: ObservableObject {
     let viewModel: SettingsViewModel
-    @Published var selection: SettingsView.Section = .accounts
+    // Optional so it slots into SwiftUI's List(selection:) directly. nil never
+    // sticks: the SettingsView Binding clamps deselect attempts back to .accounts.
+    @Published var selection: SettingsView.Section? = .accounts
     private var window: NSWindow?
     private var selectionSubscription: AnyCancellable?
 
@@ -26,16 +28,11 @@ final class SettingsWindowController: ObservableObject {
             window.makeKeyAndOrderFront(nil as Any?)
             return
         }
-        let selectionBinding = Binding<SettingsView.Section>(
-            get: { [weak self] in self?.selection ?? .accounts },
-            set: { [weak self] new in self?.selection = new }
-        )
         let hosting = NSHostingController(
-            rootView: SettingsView(viewModel: viewModel,
-                                   selection: selectionBinding))
+            rootView: SettingsView(viewModel: viewModel, controller: self))
         let window = NSWindow(contentViewController: hosting)
         window.title = "Claude Switch"
-        window.subtitle = selection.title
+        window.subtitle = (selection ?? .accounts).title
         let mask: NSWindow.StyleMask = [.titled, .closable, .resizable]
         window.styleMask = mask
         window.setContentSize(NSSize(width: 720, height: 480))
@@ -43,7 +40,7 @@ final class SettingsWindowController: ObservableObject {
         window.isReleasedWhenClosed = false
         self.window = window
         selectionSubscription = $selection.sink { [weak window] new in
-            window?.subtitle = new.title
+            window?.subtitle = (new ?? .accounts).title
         }
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil as Any?)
