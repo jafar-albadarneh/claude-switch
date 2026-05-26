@@ -17,10 +17,7 @@ struct BindingsView: View {
             } else {
                 bindingsList
             }
-            Divider()
-            footer
         }
-        .frame(minWidth: 520, minHeight: 360)
         .background(LinearGradient(
             colors: [Color(hex: "#5B7CFA").opacity(0.04),
                      Color(hex: "#7B61FF").opacity(0.04)],
@@ -92,38 +89,6 @@ struct BindingsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(40)
-    }
-
-    private var footer: some View {
-        HStack(spacing: 16) {
-            Toggle(isOn: Binding(
-                get: { viewModel.shellIntegrationInstalled },
-                set: { _ in viewModel.toggleShellIntegration() }
-            )) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Shell integration")
-                        .font(.system(size: 12, weight: .medium))
-                    Text(viewModel.shellIntegrationInstalled
-                         ? "Installed — bindings switch on cd"
-                         : "Not installed — switches won't auto-fire on cd")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            Spacer()
-            Button("Show CLI Location") {
-                let url = URL(fileURLWithPath: viewModel.cliPath)
-                NSWorkspace.shared.activateFileViewerSelecting([url])
-            }
-            .font(.system(size: 11))
-            .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
-        .background(Color(NSColor.windowBackgroundColor).opacity(0.6))
     }
 
     private var dropOverlay: some View {
