@@ -4,6 +4,10 @@ import Darwin
 public enum AddAccountError: Error, Equatable {
     case identityNotFound
     case tokenNotFound
+    /// Captured account's email already exists on another profile. Usually
+    /// means the browser kept a Claude.ai session cookie and the OAuth flow
+    /// silently re-authed as the previous user.
+    case duplicateAccount(existingID: String, email: String)
 }
 
 /// Drives the "add another account" workflow:
@@ -115,6 +119,19 @@ public final class AddAccountFlow {
             guard let newToken = try keychain.read(
                 service: activeKeychainService, account: account) else {
                 throw AddAccountError.tokenNotFound
+            }
+
+            // Browser session cookies sometimes auto-re-auth the previous user,
+            // so the OAuth flow can silently return the same identity already
+            // captured under another profile. Detect that case and rollback so
+            // we don't silently duplicate the row.
+            let normalizedNewEmail = info.emailAddress.lowercased()
+            if let conflict = (try? store.allProfiles())?.first(where: { other in
+                other.id != newID
+                    && other.emailAddress.lowercased() == normalizedNewEmail
+            }) {
+                throw AddAccountError.duplicateAccount(
+                    existingID: conflict.id, email: info.emailAddress)
             }
 
             let profile = Profile(

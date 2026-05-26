@@ -310,10 +310,29 @@ final class StatusBarController: NSObject {
                         "seamless."
                     done.runModal()
                 case .failure(let err):
-                    self.presentError(err)
+                    self.presentAddAccountError(err)
                 }
             }
         }
+    }
+
+    /// Translates AddAccountFlow's domain errors into a friendlier alert,
+    /// falling back to the generic error presenter for anything else.
+    private func presentAddAccountError(_ error: Error) {
+        if case let AddAccountError.duplicateAccount(_, email) = error {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Signed in as \(email) again."
+            alert.informativeText =
+                "Your browser kept the previous Claude.ai session active, so the " +
+                "OAuth flow returned the same account that's already a profile " +
+                "here. To add a different account, sign out at claude.ai/logout " +
+                "(or open a private browsing window) and try Add account again."
+            alert.runModal()
+            return
+        }
+        presentError(error)
     }
 
     private func beginBusy(message: String) {

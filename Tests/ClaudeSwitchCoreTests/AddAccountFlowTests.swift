@@ -218,6 +218,40 @@ final class AddAccountFlowTests: XCTestCase {
         XCTAssertNil(merged["mcpServers"])
     }
 
+    func testAddAccountThrowsAndRollsBackWhenEmailMatchesExistingProfile() throws {
+        let paths = makeTempHome(self)
+        let store = ProfileStore(paths: paths)
+        let kc = InMemoryKeychain()
+
+        try seedProfile(store: store, paths: paths, keychain: kc, account: "me",
+                        id: "A", email: "same@x.com",
+                        claudeJSON: #"{"who":"A"}"#, token: "tokA")
+        let setup = SwitchEngine(
+            paths: paths, store: store, keychain: kc, account: "me",
+            activeKeychainService: activeService, isClaudeRunning: { false })
+        try setup.switchTo(profileID: "A")
+
+        let runner = makeSuccessfulLoginRunner(
+            paths: paths, keychain: kc,
+            accountJSON: #"{"oauthAccount":{"emailAddress":"same@x.com","displayName":"Same"}}"#,
+            token: "tokSame")
+        let flow = makeFlow(paths: paths, store: store, keychain: kc, runner: runner,
+                            id: "N1")
+
+        XCTAssertThrowsError(try flow.addAccount(email: nil)) { error in
+            guard case let AddAccountError.duplicateAccount(existingID, email) = error else {
+                return XCTFail("expected .duplicateAccount, got \(error)")
+            }
+            XCTAssertEqual(existingID, "A")
+            XCTAssertEqual(email, "same@x.com")
+        }
+
+        // Rollback: original active profile preserved, new profile dir gone.
+        XCTAssertEqual(try store.activeProfileID(), "A")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: paths.profileDir("N1").path))
+        XCTAssertNil(try kc.read(service: "claude-switch:N1", account: "me"))
+    }
+
     func testAddAccountSetsHasCompletedOnboardingEvenWithNoTemplate() throws {
         let paths = makeTempHome(self)
         let store = ProfileStore(paths: paths)
