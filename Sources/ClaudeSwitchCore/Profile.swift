@@ -12,6 +12,10 @@ public struct Profile: Codable, Equatable, Identifiable {
     public var accountUuid: String?
     public var createdAt: Date
     public var avatarColorHex: String
+    /// User-supplied display name override. Takes precedence over `displayName`
+    /// (the value Claude pulled from the OAuth profile) for menu rendering.
+    /// Empty/whitespace values are treated as "no override".
+    public var customName: String?
 
     public init(
         id: String,
@@ -21,7 +25,8 @@ public struct Profile: Codable, Equatable, Identifiable {
         planLabel: String? = nil,
         accountUuid: String? = nil,
         createdAt: Date = Date(),
-        avatarColorHex: String = "#8E8E93"
+        avatarColorHex: String = "#8E8E93",
+        customName: String? = nil
     ) {
         self.id = id
         self.emailAddress = emailAddress
@@ -31,6 +36,21 @@ public struct Profile: Codable, Equatable, Identifiable {
         self.accountUuid = accountUuid
         self.createdAt = createdAt
         self.avatarColorHex = avatarColorHex
+        self.customName = customName
+    }
+
+    /// The name shown in the menu: custom rename if set, otherwise Claude's
+    /// own displayName, otherwise the email address.
+    public var shownName: String {
+        if let name = customName?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !name.isEmpty {
+            return name
+        }
+        if let display = displayName?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !display.isEmpty {
+            return display
+        }
+        return emailAddress
     }
 
     /// Keychain service name holding this profile's saved OAuth token blob.

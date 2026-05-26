@@ -22,6 +22,23 @@ final class ProfileTests: XCTestCase {
         XCTAssertEqual(p.initials, "J")
     }
 
+    func testCustomNameOverridesDisplayName() {
+        var p = Profile(id: "1", emailAddress: "x@y.com", displayName: "Jane Doe")
+        p.customName = "Work"
+        XCTAssertEqual(p.shownName, "Work")
+    }
+
+    func testShownNameFallsBackThroughCustomDisplayThenEmail() {
+        var p = Profile(id: "1", emailAddress: "x@y.com")
+        XCTAssertEqual(p.shownName, "x@y.com")
+        p.displayName = "Jane Doe"
+        XCTAssertEqual(p.shownName, "Jane Doe")
+        p.customName = "Personal"
+        XCTAssertEqual(p.shownName, "Personal")
+        p.customName = "   "   // whitespace should be ignored
+        XCTAssertEqual(p.shownName, "Jane Doe")
+    }
+
     func testCodableRoundTrip() throws {
         let p = Profile(
             id: "1",

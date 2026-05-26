@@ -71,7 +71,7 @@ final class StatusBarController: NSObject {
         } else {
             for profile in profiles {
                 let item = NSMenuItem(
-                    title: profile.displayName ?? profile.emailAddress,
+                    title: profile.shownName,
                     action: #selector(profileClicked(_:)),
                     keyEquivalent: "")
                 item.target = self
@@ -110,6 +110,13 @@ final class StatusBarController: NSObject {
         remove.target = self
         remove.isEnabled = !isBusy && !profiles.isEmpty
         menu.addItem(remove)
+
+        let rename = NSMenuItem(
+            title: "Rename account…", action: #selector(renameClicked),
+            keyEquivalent: "")
+        rename.target = self
+        rename.isEnabled = !isBusy && !profiles.isEmpty
+        menu.addItem(rename)
 
         let unmanage = NSMenuItem(
             title: "Stop managing this account…",
@@ -154,7 +161,7 @@ final class StatusBarController: NSObject {
     }
 
     private func makeProfileTitle(_ profile: Profile) -> NSAttributedString {
-        let main = profile.displayName ?? profile.emailAddress
+        let main = profile.shownName
         let parts: [String] = {
             var s = [profile.emailAddress]
             if let plan = profile.planLabel, !plan.isEmpty { s.append(plan) }
@@ -363,7 +370,7 @@ final class StatusBarController: NSObject {
             pullsDown: false)
         for profile in profiles {
             let suffix = (profile.id == activeID) ? "  (active)" : ""
-            let label = (profile.displayName ?? profile.emailAddress) + suffix
+            let label = profile.shownName + suffix
             popup.addItem(withTitle: label)
             popup.lastItem?.representedObject = profile.id
         }
@@ -408,11 +415,54 @@ final class StatusBarController: NSObject {
         }
     }
 
+    @objc private func renameClicked() {
+        let profiles = (try? env.store.allProfiles()) ?? []
+        guard !profiles.isEmpty else { return }
+
+        NSApp.activate(ignoringOtherApps: true)
+        let picker = NSAlert()
+        picker.messageText = "Rename a Claude account"
+        picker.informativeText =
+            "Pick an account, then type a short label. Leave blank to clear any custom " +
+            "name and fall back to Claude's display name or email."
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 60))
+        let popup = NSPopUpButton(
+            frame: NSRect(x: 0, y: 30, width: 300, height: 26), pullsDown: false)
+        for profile in profiles {
+            popup.addItem(withTitle: profile.shownName)
+            popup.lastItem?.representedObject = profile.id
+        }
+        container.addSubview(popup)
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+        field.placeholderString = "New label (blank to clear)"
+        if let firstID = popup.itemArray.first?.representedObject as? String,
+           let p = profiles.first(where: { $0.id == firstID }) {
+            field.stringValue = p.customName ?? ""
+        }
+        container.addSubview(field)
+        picker.accessoryView = container
+        picker.addButton(withTitle: "Save")
+        picker.addButton(withTitle: "Cancel")
+
+        guard picker.runModal() == .alertFirstButtonReturn else { return }
+        guard let id = popup.selectedItem?.representedObject as? String else { return }
+        let trimmed = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        do {
+            var profile = try env.store.load(id: id)
+            profile.customName = trimmed.isEmpty ? nil : trimmed
+            try env.store.save(profile)
+            rebuildMenu()
+        } catch {
+            presentError(error)
+        }
+    }
+
     @objc private func unmanageClicked() {
         guard let activeID = (try? env.store.activeProfileID()) ?? nil else { return }
         let label: String = {
             if let p = try? env.store.load(id: activeID) {
-                return p.displayName ?? p.emailAddress
+                return p.shownName
             }
             return activeID
         }()
