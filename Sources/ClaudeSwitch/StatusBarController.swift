@@ -149,6 +149,23 @@ final class StatusBarController: NSObject {
         launch.state = LaunchAtLogin.isEnabled ? .on : .off
         menu.addItem(launch)
 
+        let shellHook = NSMenuItem(
+            title: "Install Shell Integration",
+            action: #selector(toggleShellIntegration), keyEquivalent: "")
+        shellHook.target = self
+        shellHook.state = ShellIntegrationManager.isInstalled() ? .on : .off
+        shellHook.toolTip =
+            "Writes a chpwd hook into your shellrc so cd into a bound folder " +
+            "switches Claude Switch automatically. Symlinks the bundled CLI " +
+            "into ~/.local/bin/."
+        menu.addItem(shellHook)
+
+        let cliLocation = NSMenuItem(
+            title: "Show CLI Location",
+            action: #selector(showCLILocation), keyEquivalent: "")
+        cliLocation.target = self
+        menu.addItem(cliLocation)
+
         menu.addItem(.separator())
 
         let quit = NSMenuItem(
@@ -517,6 +534,52 @@ final class StatusBarController: NSObject {
             }
         } catch {
             presentError(error)
+        }
+    }
+
+    @objc private func toggleShellIntegration() {
+        let alreadyInstalled = ShellIntegrationManager.isInstalled()
+        let subcommand = alreadyInstalled ? "uninstall" : "install"
+        let (output, exit) = ShellIntegrationManager.runCLI(subcommand)
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        if exit == 0 {
+            alert.alertStyle = .informational
+            alert.messageText = alreadyInstalled
+                ? "Shell integration removed"
+                : "Shell integration installed"
+            alert.informativeText = output.isEmpty
+                ? "Done."
+                : output + (alreadyInstalled
+                    ? ""
+                    : "\n\nReopen your terminals to activate.")
+        } else {
+            alert.alertStyle = .warning
+            alert.messageText = "Couldn't \(subcommand) shell integration"
+            alert.informativeText = output.isEmpty
+                ? "Exit code \(exit)."
+                : output
+        }
+        alert.runModal()
+        rebuildMenu()
+    }
+
+    @objc private func showCLILocation() {
+        let path = ShellIntegrationManager.bundledCLIPath().path
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "claude-switch CLI"
+        alert.informativeText = path
+        alert.addButton(withTitle: "Reveal in Finder")
+        alert.addButton(withTitle: "Copy Path")
+        alert.addButton(withTitle: "Close")
+        let response = alert.runModal()
+        if response == .alertFirstButtonReturn {
+            NSWorkspace.shared.activateFileViewerSelecting(
+                [URL(fileURLWithPath: path)])
+        } else if response == .alertSecondButtonReturn {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(path, forType: .string)
         }
     }
 
