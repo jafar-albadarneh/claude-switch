@@ -135,8 +135,13 @@ final class StatusBarController: NSObject {
         let main = profile.displayName ?? profile.emailAddress
         let parts: [String] = {
             var s = [profile.emailAddress]
-            if let org = profile.organizationName, !org.isEmpty { s.append(org) }
             if let plan = profile.planLabel, !plan.isEmpty { s.append(plan) }
+            if let summary = env.usage.summary(forProfileID: profile.id),
+               summary.totalSessions > 0 {
+                s.append(
+                    "\(Self.compact(summary.totalMessages)) msgs · " +
+                    "\(summary.totalSessions) sessions")
+            }
             return s
         }()
         let attr = NSMutableAttributedString()
@@ -149,6 +154,13 @@ final class StatusBarController: NSObject {
             .foregroundColor: NSColor.secondaryLabelColor,
         ]))
         return attr
+    }
+
+    /// Tailscale-style compact: 12345 -> "12.3k", 1234567 -> "1.2M".
+    private static func compact(_ n: Int) -> String {
+        if n >= 1_000_000 { return String(format: "%.1fM", Double(n) / 1_000_000) }
+        if n >= 1_000 { return String(format: "%.1fk", Double(n) / 1_000) }
+        return "\(n)"
     }
 
     // MARK: - Actions

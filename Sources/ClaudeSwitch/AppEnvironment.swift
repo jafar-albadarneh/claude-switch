@@ -13,6 +13,7 @@ final class AppEnvironment {
     let engine: SwitchEngine
     let migrator: SetupMigrator
     let addAccount: AddAccountFlow
+    let usage: UsageService
     let account: String
     let diagnosticLog: DiagnosticLog
 
@@ -62,6 +63,7 @@ final class AppEnvironment {
         self.engine = engine
         self.migrator = migrator
         self.addAccount = addAccount
+        self.usage = UsageService(paths: paths)
         self.account = account
         self.diagnosticLog = diagnosticLog
     }
