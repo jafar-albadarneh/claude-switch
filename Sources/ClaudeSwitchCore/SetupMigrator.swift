@@ -49,6 +49,9 @@ public final class SetupMigrator {
         let id = idGenerator()
         try fileManager.createDirectory(
             at: paths.profileDir(id), withIntermediateDirectories: true)
+        // v2 layout: `.claude/` and `.claude.json` live under config/.
+        try fileManager.createDirectory(
+            at: paths.profileConfigDir(id), withIntermediateDirectories: true)
 
         if fileManager.fileExists(atPath: paths.liveClaudeDir.path) {
             // If ~/.claude is already a symlink without an active profile recorded,

@@ -35,9 +35,10 @@ struct BindingsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Repo Bindings")
                     .font(.title2.weight(.semibold))
-                Text("Bind a folder to an account. Claude Switch flips when you cd into it.")
+                Text("Bind a folder to an account. The next `claude` you run inside it uses that account, scoped to this shell. Terminals outside bound folders use your active account.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             Button(action: pickFolderToAdd) {

@@ -53,6 +53,10 @@ public enum ShellHookInstaller {
 
     // MARK: - Snippet bodies
 
+    /// v2 (0.2.0+) snippet. `ensure-for` now emits shell code on stdout
+    /// (`export CLAUDE_CONFIG_DIR=…` / `unset …`) that we `eval` to update
+    /// the current shell's environment. stderr stays redirected to /dev/null
+    /// so diagnostics don't pollute the prompt.
     public static func snippet(for shell: Shell) -> String {
         switch shell {
         case .zsh:
@@ -60,7 +64,9 @@ public enum ShellHookInstaller {
             \(beginMarker)
             if (( $+commands[claude-switch] )); then
                 autoload -Uz add-zsh-hook
-                _claude_switch_chpwd() { command claude-switch ensure-for "$PWD" 2>/dev/null }
+                _claude_switch_chpwd() {
+                    eval "$(command claude-switch ensure-for "$PWD" 2>/dev/null)"
+                }
                 add-zsh-hook chpwd _claude_switch_chpwd
                 _claude_switch_chpwd
             fi
@@ -73,7 +79,7 @@ public enum ShellHookInstaller {
                 _claude_switch_prompt() {
                     [[ "$PWD" != "${_CLAUDE_SWITCH_LAST_PWD:-}" ]] && {
                         _CLAUDE_SWITCH_LAST_PWD="$PWD"
-                        command claude-switch ensure-for "$PWD" 2>/dev/null
+                        eval "$(command claude-switch ensure-for "$PWD" 2>/dev/null)"
                     }
                 }
                 PROMPT_COMMAND="_claude_switch_prompt${PROMPT_COMMAND:+;$PROMPT_COMMAND}"

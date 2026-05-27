@@ -27,6 +27,18 @@ final class AppEnvironment {
         let diagnosticLog = DiagnosticLog(
             at: paths.switchRoot.appendingPathComponent("diagnostic.log"))
         let log: (String) -> Void = { diagnosticLog.log($0) }
+
+        // v1 -> v2 layout migration: runs once on first 0.2.0 launch, then
+        // schemaVersion is bumped and subsequent calls are no-ops. Swallow
+        // errors: a failed migration logs and continues; the migrator's
+        // rollback leaves the user with a usable v1 layout for next try.
+        let layoutMigrator = LayoutMigrator(
+            paths: paths, store: store, logger: log)
+        do {
+            _ = try layoutMigrator.migrateIfNeeded()
+        } catch {
+            log("LayoutMigrator failed: \(error). Will retry next launch.")
+        }
         let claude = ClaudeCLI(
             runner: runner,
             claudeBinary: Self.findClaudeBinary(),
