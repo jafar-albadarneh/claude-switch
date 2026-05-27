@@ -80,12 +80,29 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF#refs/tags/}"
-          VERSION="${TAG#v}"
-          ZIP="build/ClaudeSwitch-${VERSION}.zip"
+          # release.sh names the zip from CFBundleShortVersionString in
+          # Info.plist (the canonical version). When tagging a prerelease
+          # like v0.2.0-rc1, the tag and the artifact version differ -
+          # that's expected and fine, we attach the artifact as-is.
+          PLIST_VERSION="$(/usr/libexec/PlistBuddy -c \
+              'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          ZIP="build/ClaudeSwitch-${PLIST_VERSION}.zip"
           if [[ ! -f "$ZIP" ]]; then
             echo "Error: $ZIP not produced by release.sh" >&2
             exit 1
           fi
+          # Detect prerelease tags (anything with a hyphen after the
+          # version: v0.2.0-rc1, v1.0.0-beta, etc.). Used to mark the
+          # GitHub Release as a prerelease and to skip the tap bump.
+          IS_PRERELEASE=0
+          if [[ "$TAG" == *-* ]]; then IS_PRERELEASE=1; fi
+          echo "TAG=$TAG"
+          echo "PLIST_VERSION=$PLIST_VERSION"
+          echo "ZIP=$ZIP"
+          echo "IS_PRERELEASE=$IS_PRERELEASE"
+          echo "IS_PRERELEASE=$IS_PRERELEASE" >> "$GITHUB_ENV"
+          echo "RELEASE_ZIP=$ZIP" >> "$GITHUB_ENV"
+          echo "RELEASE_VERSION=$PLIST_VERSION" >> "$GITHUB_ENV"
 
           # Auto-generate notes from commits since the previous tag.
           PREV_TAG="$(git describe --abbrev=0 --tags "${TAG}^" 2>/dev/null || echo "")"
@@ -94,7 +111,7 @@ jobs:
             printf '## Changes since %s\n\n' "$PREV_TAG" >> "$NOTES_FILE"
             git log "$PREV_TAG..$TAG" --pretty='- %s' >> "$NOTES_FILE"
           else
-            printf '## Release %s\n\nInitial automated release.\n' "$VERSION" >> "$NOTES_FILE"
+            printf '## Release %s\n\nInitial automated release.\n' "$PLIST_VERSION" >> "$NOTES_FILE"
           fi
           cat >> "$NOTES_FILE" <<'EOF'
 
@@ -108,18 +125,21 @@ jobs:
           Notarized by Apple. macOS 14+.
           EOF
 
+          PRERELEASE_FLAG=""
+          if [[ "$IS_PRERELEASE" == "1" ]]; then PRERELEASE_FLAG="--prerelease"; fi
           gh release create "$TAG" "$ZIP" \
             --title "$TAG" \
-            --notes-file "$NOTES_FILE"
+            --notes-file "$NOTES_FILE" \
+            $PRERELEASE_FLAG
 
       - name: Bump Homebrew tap
+        if: env.IS_PRERELEASE != '1'
         env:
           GH_TOKEN: ${{ secrets.TAP_REPO_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF#refs/tags/}"
-          VERSION="${TAG#v}"
-          ZIP="build/ClaudeSwitch-${VERSION}.zip"
+          VERSION="${RELEASE_VERSION}"
+          ZIP="${RELEASE_ZIP}"
           SHA256="$(shasum -a 256 "$ZIP" | awk '{print $1}')"
 
           # Clone the tap with the PAT (the default GITHUB_TOKEN is repo-scoped).
