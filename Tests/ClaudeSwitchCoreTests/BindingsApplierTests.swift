@@ -2,8 +2,9 @@ import XCTest
 @testable import ClaudeSwitchCore
 
 final class BindingsApplierTests: XCTestCase {
-    /// Per-profile keychain blob in the shape Claude writes (we extract
-    /// claudeAiOauth.accessToken out of this).
+    /// Per-profile keychain blob in the shape Claude writes: a JSON object
+    /// with a top-level `claudeAiOauth` key holding accessToken,
+    /// refreshToken, expiresAt, scopes.
     private static let goodBlob =
         #"{"claudeAiOauth":{"accessToken":"sk-ant-fake","refreshToken":"r","expiresAt":1}}"#
 
@@ -56,7 +57,6 @@ final class BindingsApplierTests: XCTestCase {
         let (a, _) = try seedTwoProfiles(store)
         let bindings = BindingsStore(paths: paths)
         try bindings.add(Binding(prefix: "/x", profileID: a.id))
-        // Keychain has no entry for claude-switch:A
         let applier = makeApplier(paths, store, InMemoryKeychain(), bindingsStore: bindings)
 
         XCTAssertEqual(try applier.apply(forPath: "/x"),
@@ -64,7 +64,7 @@ final class BindingsApplierTests: XCTestCase {
                                      emailAddress: a.emailAddress))
     }
 
-    func testActivatedExtractsAccessTokenFromKeychainBlob() throws {
+    func testActivatedWritesCredentialsFileAndReturnsConfigDir() throws {
         let paths = makeTempHome(self)
         let store = ProfileStore(paths: paths)
         let (_, b) = try seedTwoProfiles(store)
@@ -78,38 +78,64 @@ final class BindingsApplierTests: XCTestCase {
         let applier = makeApplier(paths, store, keychain, bindingsStore: bindings)
 
         let decision = try applier.apply(forPath: "/x/src")
-        XCTAssertEqual(decision, .activated(
-            profileID: b.id,
-            emailAddress: b.emailAddress,
-            configDir: paths.profileConfigDir(b.id),
-            token: "sk-ant-fake"))
+        if case let .activated(id, email, dir) = decision {
+            XCTAssertEqual(id, b.id)
+            XCTAssertEqual(email, b.emailAddress)
+            XCTAssertEqual(dir.path, paths.profileConfigDir(b.id).path)
+        } else {
+            XCTFail("expected .activated, got \(decision)")
+        }
+
+        // The credentials file was staged from the keychain blob.
+        let credsURL = paths.profileConfigDir(b.id)
+            .appendingPathComponent(".credentials.json")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: credsURL.path))
+        XCTAssertEqual(
+            try String(contentsOf: credsURL, encoding: .utf8), Self.goodBlob)
     }
 
-    func testActivatedFallsBackToRawBlobWhenJSONShapeDoesNotMatch() throws {
-        // Defensive: if Claude ever changes the keychain shape, we still
-        // pass *something* to claude-code rather than silently failing.
+    func testSlurpsBackRefreshedCredentialsIntoKeychain() throws {
+        // Simulate: previous claude session refreshed the token and wrote a
+        // newer .credentials.json. On the next hook fire, the applier
+        // should copy that fresh blob back into the keychain backup so the
+        // backup stays current even if the user removes the profile dir
+        // and re-binds later from another shell.
         let paths = makeTempHome(self)
         let store = ProfileStore(paths: paths)
         let (a, _) = try seedTwoProfiles(store)
         let bindings = BindingsStore(paths: paths)
         try bindings.add(Binding(prefix: "/x", profileID: a.id))
+
+        // Keychain has the OLD blob.
         let keychain = InMemoryKeychain()
         try keychain.write(
-            Data("opaque-blob".utf8),
+            Data(Self.goodBlob.utf8),
             service: a.keychainBackupService, account: "tester")
-        let applier = makeApplier(paths, store, keychain, bindingsStore: bindings)
 
-        let decision = try applier.apply(forPath: "/x")
-        XCTAssertEqual(decision, .activated(
-            profileID: a.id,
-            emailAddress: a.emailAddress,
-            configDir: paths.profileConfigDir(a.id),
-            token: "opaque-blob"))
+        // Disk has a newer blob (the "refreshed" one).
+        let configDir = paths.profileConfigDir(a.id)
+        try FileManager.default.createDirectory(
+            at: configDir, withIntermediateDirectories: true)
+        let refreshed =
+            #"{"claudeAiOauth":{"accessToken":"sk-ant-new","refreshToken":"r2","expiresAt":2}}"#
+        try Data(refreshed.utf8).write(
+            to: configDir.appendingPathComponent(".credentials.json"))
+
+        let applier = makeApplier(paths, store, keychain, bindingsStore: bindings)
+        _ = try applier.apply(forPath: "/x")
+
+        // After apply, the keychain backup should hold the refreshed blob.
+        // (The apply also re-writes the file from the freshly-updated
+        // keychain, but content-wise it's the same blob, so the file stays
+        // at the refreshed version too.)
+        let kcAfter = try XCTUnwrap(try keychain.read(
+            service: a.keychainBackupService, account: "tester"))
+        XCTAssertEqual(String(data: kcAfter, encoding: .utf8), refreshed)
     }
 
     // MARK: - snippet()
 
-    func testSnippetForActivatedEmitsExports() throws {
+    func testSnippetForActivatedEmitsExport() throws {
         let paths = makeTempHome(self)
         let store = ProfileStore(paths: paths)
         let (_, b) = try seedTwoProfiles(store)
@@ -119,10 +145,9 @@ final class BindingsApplierTests: XCTestCase {
         let snippet = applier.snippet(for: .activated(
             profileID: b.id,
             emailAddress: b.emailAddress,
-            configDir: paths.profileConfigDir(b.id),
-            token: "tok"))
+            configDir: paths.profileConfigDir(b.id)))
         XCTAssertTrue(snippet.contains("export CLAUDE_CONFIG_DIR"))
-        XCTAssertTrue(snippet.contains("export CLAUDE_CODE_OAUTH_TOKEN='tok'"))
+        XCTAssertTrue(snippet.contains("unset CLAUDE_CODE_OAUTH_TOKEN"))
     }
 
     func testSnippetForNoMatchEmitsUnsets() {

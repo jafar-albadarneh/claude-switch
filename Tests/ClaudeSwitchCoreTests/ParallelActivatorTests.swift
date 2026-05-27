@@ -2,31 +2,24 @@ import XCTest
 @testable import ClaudeSwitchCore
 
 final class ParallelActivatorTests: XCTestCase {
-    func testExportSnippetEmitsBothVars() {
+    func testExportSnippetSetsConfigDirAndClearsLegacyTokenVar() {
+        // CLAUDE_CONFIG_DIR is the only thing claude needs. The legacy
+        // CLAUDE_CODE_OAUTH_TOKEN env var (used during early dev) is
+        // explicitly unset so a stale value from before this release can't
+        // win over the credentials file claude reads.
         let dir = URL(fileURLWithPath: "/Users/x/.claude-switch/profiles/p1/config")
-        let snippet = ParallelActivator.exportSnippet(
-            configDir: dir, token: "sk-ant-...")
+        let snippet = ParallelActivator.exportSnippet(configDir: dir)
 
         XCTAssertTrue(snippet.contains("export CLAUDE_CONFIG_DIR='/Users/x/.claude-switch/profiles/p1/config'"))
-        XCTAssertTrue(snippet.contains("export CLAUDE_CODE_OAUTH_TOKEN='sk-ant-...'"))
+        XCTAssertTrue(snippet.contains("unset CLAUDE_CODE_OAUTH_TOKEN"))
         XCTAssertTrue(snippet.hasSuffix("\n"))
     }
 
     func testExportSnippetSingleQuotesPaths() {
         // Single-quoting protects against $, `, and other expansions.
         let dir = URL(fileURLWithPath: "/tmp/has$var")
-        let snippet = ParallelActivator.exportSnippet(
-            configDir: dir, token: "tok")
+        let snippet = ParallelActivator.exportSnippet(configDir: dir)
         XCTAssertTrue(snippet.contains("'/tmp/has$var'"))
-    }
-
-    func testExportSnippetEscapesEmbeddedSingleQuoteInToken() {
-        // Tokens shouldn't carry quotes, but a malformed value must not
-        // break out of the quoting.
-        let dir = URL(fileURLWithPath: "/x")
-        let snippet = ParallelActivator.exportSnippet(
-            configDir: dir, token: "ab'cd")
-        XCTAssertTrue(snippet.contains("'ab'\\''cd'"))
     }
 
     func testUnsetSnippetUnsetsBoth() {

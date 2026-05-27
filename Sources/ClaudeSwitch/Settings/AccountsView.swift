@@ -28,9 +28,10 @@ struct AccountsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Accounts")
                     .font(.title2.weight(.semibold))
-                Text("Switch the whole machine to a different Claude account.")
+                Text("The default account used by any terminal outside a bound folder. Click a row to switch the default.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(2)
             }
             Spacer()
             Button {
@@ -117,11 +118,12 @@ private struct AccountRow: View {
                     Text(profile.shownName)
                         .font(.system(size: 13, weight: .medium))
                     if isActive {
-                        Text("ACTIVE")
+                        Text("DEFAULT")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundColor(.white)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Capsule().fill(Color.accentColor))
+                            .help("Used by terminals that aren't inside a bound folder.")
                     }
                 }
                 Text(subtitle)

@@ -12,14 +12,19 @@ import Foundation
 /// makes it trivial to unit-test. The I/O (loading bindings, reading the
 /// keychain, etc.) lives in `BindingsApplier`.
 public enum ParallelActivator {
-    /// Emits `export CLAUDE_CONFIG_DIR=...` and `export CLAUDE_CODE_OAUTH_TOKEN=...`
-    /// using single-quoted shell strings with literal-quote escaping. Both
-    /// zsh and bash accept this form.
-    public static func exportSnippet(configDir: URL, token: String) -> String {
+    /// Emits `export CLAUDE_CONFIG_DIR=...` so claude reads its credentials
+    /// + state from the profile's `config/` directory. The credentials
+    /// themselves live in `config/.credentials.json` (written by
+    /// `BindingsApplier` before this snippet is emitted) rather than
+    /// `CLAUDE_CODE_OAUTH_TOKEN`, because claude can refresh + rotate the
+    /// file autonomously when the access token expires. Env-var auth is a
+    /// one-shot static token and triggers a /reconnect browser flow once
+    /// the access token expires (~hours).
+    public static func exportSnippet(configDir: URL) -> String {
         let path = configDir.path
         return """
         export CLAUDE_CONFIG_DIR=\(shellQuote(path))
-        export CLAUDE_CODE_OAUTH_TOKEN=\(shellQuote(token))
+        unset CLAUDE_CODE_OAUTH_TOKEN
 
         """
     }
