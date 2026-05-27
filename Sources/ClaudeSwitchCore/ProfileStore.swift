@@ -45,14 +45,40 @@ public final class ProfileStore {
     }
 
     public func activeProfileID() throws -> String? {
-        guard fileManager.fileExists(atPath: paths.stateFile.path) else { return nil }
-        let data = try Data(contentsOf: paths.stateFile)
-        return try Self.decoder.decode(SwitchState.self, from: data).activeProfileID
+        try loadState().activeProfileID
     }
 
     public func setActiveProfileID(_ id: String?) throws {
-        try fileManager.createDirectory(at: paths.switchRoot, withIntermediateDirectories: true)
-        let data = try Self.encoder.encode(SwitchState(activeProfileID: id))
+        var state = try loadState()
+        state.activeProfileID = id
+        try writeState(state)
+    }
+
+    /// The persisted on-disk schema version. nil means v1 (no version field
+    /// was ever written; v0.1.x layout). v0.2.0 sets this to 2 after the
+    /// profile-dir migration completes.
+    public func schemaVersion() throws -> Int? {
+        try loadState().schemaVersion
+    }
+
+    public func setSchemaVersion(_ version: Int?) throws {
+        var state = try loadState()
+        state.schemaVersion = version
+        try writeState(state)
+    }
+
+    private func loadState() throws -> SwitchState {
+        guard fileManager.fileExists(atPath: paths.stateFile.path) else {
+            return SwitchState(activeProfileID: nil, schemaVersion: nil)
+        }
+        let data = try Data(contentsOf: paths.stateFile)
+        return try Self.decoder.decode(SwitchState.self, from: data)
+    }
+
+    private func writeState(_ state: SwitchState) throws {
+        try fileManager.createDirectory(
+            at: paths.switchRoot, withIntermediateDirectories: true)
+        let data = try Self.encoder.encode(state)
         try data.write(to: paths.stateFile, options: .atomic)
     }
 
@@ -113,7 +139,9 @@ public final class ProfileStore {
     static let decoder = JSONDecoder()
 }
 
-/// Persisted pointer to the active profile.
+/// Persisted Claude Switch state. `schemaVersion` was added in v0.2.0 to gate
+/// the v1->v2 profile-dir migration; absent / missing on disk means v1.
 struct SwitchState: Codable {
     var activeProfileID: String?
+    var schemaVersion: Int?
 }

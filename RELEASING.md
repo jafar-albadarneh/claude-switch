@@ -67,7 +67,24 @@ Then `source ~/.envs/claude-switch-release.env` before each release.
 
 ---
 
-## Per-release flow
+## Per-release flow (CI, recommended)
+
+Once the seven GitHub secrets in `.github/workflows/release.yml` are set
+(see the comment block at the top of that file), releases are one push:
+
+```sh
+# Bump version in Info.plist + Version.swift, commit
+git tag v0.2.1
+git push origin v0.2.1
+```
+
+The `Release` workflow on `macos-15` will then build, sign, notarize,
+staple, create the GitHub Release, and bump the Homebrew tap. PRs and
+pushes to `main` run the `Test` workflow (`swift build && swift test`).
+
+For the manual flow (no CI, or before the secrets are added), see below.
+
+## Per-release flow (manual fallback)
 
 ### 1. Bump the version
 

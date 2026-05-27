@@ -44,6 +44,22 @@ final class ShellHookInstallerTests: XCTestCase {
         XCTAssertTrue(content.contains("claude-switch ensure-for"))
     }
 
+    func testZshSnippetEvalsEnsureForOutput() {
+        // 0.2.0+: the hook must `eval` ensure-for's stdout so the env-var
+        // path (CLAUDE_CONFIG_DIR, CLAUDE_CODE_OAUTH_TOKEN) reaches the
+        // current shell. A plain command invocation would print the export
+        // lines but not actually export them.
+        let snippet = ShellHookInstaller.snippet(for: .zsh)
+        XCTAssertTrue(snippet.contains(#"eval "$(command claude-switch ensure-for "$PWD" 2>/dev/null)""#),
+                      "zsh snippet must eval-wrap ensure-for")
+    }
+
+    func testBashSnippetEvalsEnsureForOutput() {
+        let snippet = ShellHookInstaller.snippet(for: .bash)
+        XCTAssertTrue(snippet.contains(#"eval "$(command claude-switch ensure-for "$PWD" 2>/dev/null)""#),
+                      "bash snippet must eval-wrap ensure-for")
+    }
+
     func testInstallPreservesExistingContent() throws {
         let rc = tempRcFile()
         try "alias ls='ls -G'\nexport FOO=bar\n".write(

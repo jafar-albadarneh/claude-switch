@@ -35,7 +35,7 @@ struct BindingsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Repo Bindings")
                     .font(.title2.weight(.semibold))
-                Text("Bind a folder to an account. Claude Switch flips when you cd into it.")
+                Text("Each bound folder runs an isolated Claude session. Two terminals in two bound folders run two accounts at once.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -80,6 +80,12 @@ struct BindingsView: View {
             Text("Drop a folder here, or click +.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            Text("Terminals without a binding use the default account from the Accounts tab.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 40)
+                .padding(.top, 4)
             if viewModel.profiles.isEmpty {
                 Text("Add an account first from the menu bar.")
                     .font(.caption)
