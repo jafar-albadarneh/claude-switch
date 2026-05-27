@@ -251,21 +251,40 @@ migration. The move is atomic per profile with rollback on failure.
 - `scripts/generate-icon.sh`: regenerates `Resources/AppIcon.icns` from
   the brand design (gradient + white switch glyph).
 
+## Terminal compatibility
+
+The shell hook is a marker block in `~/.zshrc` (or `~/.bashrc`). It works
+in any terminal that launches an interactive shell sourcing the standard
+rc file: Terminal.app, Warp, iTerm2, Ghostty, Alacritty, kitty, WezTerm,
+Hyper. tmux works too, every pane runs its own interactive shell and the
+hook fires per-pane.
+
+Notes:
+
+- zsh installs the hook via `chpwd` (fires on every `cd`). bash installs
+  it via `PROMPT_COMMAND` with a `_CLAUDE_SWITCH_LAST_PWD` guard (fires
+  before the next prompt when `$PWD` has changed).
+- `claude-switch install` auto-detects your `$SHELL` and installs into
+  the matching rc only. If you use both shells, run it again with the
+  other: `claude-switch install --shell bash`.
+- Subshells started already inside a bound folder are handled by an
+  initial call at the bottom of the snippet, so the env vars are set
+  before the first prompt renders.
+- Anything that bypasses the rc files (non-interactive shells,
+  `bash -c '...'`, IDE-integrated terminals that disable shell
+  integration) will not fire the hook. In those cases the shell uses the
+  menu bar's default account.
+
 ## Known limitations
 
-- Real `claude` runs under cmux's
-  `/Applications/cmux.app/Contents/Resources/bin/claude` wrapper. The
-  wrapper passes through to the real binary at `~/.local/bin/claude` when
-  `CMUX_SURFACE_ID` is not set (our subprocess case), so we end up at the
-  same place.
-- The first `Claude Code-credentials` keychain read after install pops one
-  access prompt. Click "Always Allow" once.
+- The first `Claude Code-credentials` keychain read after install pops
+  one access prompt. Click "Always Allow" once.
 - Switching the default while a `claude` session is running is leaky.
   That session adopts the new account on its next API call. The menu bar
   warns before doing it. Bindings do not have this problem (they only
   scope per-shell, never the running session).
 - The first `claude` launch in a freshly-bound folder, when the staged
-  credentials are old, briefly opens a browser to `/reconnect`. claude.ai
-  auto-completes the validation (you are already signed in) and the
-  session resumes. After that, the session caches the validity and
-  subsequent launches go straight to work.
+  credentials are old, briefly opens a browser to `/reconnect`.
+  claude.ai auto-completes the validation (you are already signed in)
+  and the session resumes. After that, the session caches the validity
+  and subsequent launches go straight to work.
