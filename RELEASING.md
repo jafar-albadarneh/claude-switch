@@ -78,7 +78,7 @@ git tag v0.2.1
 git push origin v0.2.1
 ```
 
-The `Release` workflow on `macos-14` will then build, sign, notarize,
+The `Release` workflow on `macos-15` will then build, sign, notarize,
 staple, create the GitHub Release, and bump the Homebrew tap. PRs and
 pushes to `main` run the `Test` workflow (`swift build && swift test`).
 
