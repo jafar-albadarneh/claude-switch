@@ -83,26 +83,48 @@ final class AppEnvironment {
     }
 
     /// GUI apps launched from Finder have a stripped PATH, so resolve `claude`
-    /// through the user's login shell. Falls back to a bare name (subprocess
-    /// will then fail with a clearer error than we can craft here).
+    /// through the user's real login shell and a set of well-known install
+    /// locations (see `ClaudeBinaryResolver`). Falls back to a bare name only
+    /// when nothing resolves; the subprocess then fails with a message that the
+    /// improved error surfacing reports clearly.
     private static func findClaudeBinary() -> String {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = ["-lc", "command -v claude"]
-        let out = Pipe()
-        process.standardOutput = out
-        process.standardError = Pipe()
-        do {
-            try process.run()
-            process.waitUntilExit()
-            if process.terminationStatus == 0,
-               let data = try? out.fileHandleForReading.readToEnd(),
-               let s = String(data: data, encoding: .utf8)?
-                .trimmingCharacters(in: .whitespacesAndNewlines),
-               !s.isEmpty {
-                return s
-            }
-        } catch {}
-        return "claude"
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let resolved = ClaudeBinaryResolver.resolve(
+            home: home,
+            shellProbe: { probeLoginShellForClaude() },
+            isExecutable: { FileManager.default.isExecutableFile(atPath: $0) })
+        return resolved ?? "claude"
+    }
+
+    /// Run `command -v claude` under the user's actual login shell so PATH
+    /// additions from their shell config (commonly `~/.local/bin` exported in
+    /// `.zshrc`) are honored. Uses `$SHELL`, falling back to `/bin/zsh` (the
+    /// macOS default) then `/bin/bash`.
+    private static func probeLoginShellForClaude() -> String? {
+        let shell = ProcessInfo.processInfo.environment["SHELL"]
+            ?? "/bin/zsh"
+        for candidate in [shell, "/bin/zsh", "/bin/bash"] {
+            guard FileManager.default.isExecutableFile(atPath: candidate) else { continue }
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: candidate)
+            // -l: source login files; -i: source interactive files (.zshrc),
+            // where the native installer typically appends its PATH export.
+            process.arguments = ["-lic", "command -v claude"]
+            let out = Pipe()
+            process.standardOutput = out
+            process.standardError = Pipe()
+            do {
+                try process.run()
+                process.waitUntilExit()
+                if process.terminationStatus == 0,
+                   let data = try? out.fileHandleForReading.readToEnd(),
+                   let s = String(data: data, encoding: .utf8)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                   !s.isEmpty {
+                    return s
+                }
+            } catch {}
+        }
+        return nil
     }
 }

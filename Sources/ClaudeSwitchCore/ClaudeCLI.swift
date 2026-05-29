@@ -4,6 +4,18 @@ public enum ClaudeCLIError: Error, Equatable {
     case nonZeroExit(code: Int32, stderr: String)
 }
 
+extension ClaudeCLIError: CustomStringConvertible {
+    public var description: String {
+        switch self {
+        case let .nonZeroExit(code, stderr):
+            let detail = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+            return detail.isEmpty
+                ? "claude exited with code \(code)."
+                : "claude exited with code \(code): \(detail)"
+        }
+    }
+}
+
 /// Thin wrapper over the `claude` CLI's authentication subcommands plus a
 /// running-process check via `pgrep`. The actual subprocess execution is
 /// delegated to a `ProcessRunner` so tests can verify the command line and
@@ -75,15 +87,26 @@ public final class ClaudeCLI {
     private func runCheck(_ executable: String, _ args: [String]) throws -> ProcessResult {
         let r = try runner.run(executable, args: args)
         let stderrText = String(data: r.stderr, encoding: .utf8) ?? ""
+        let stdoutText = String(data: r.stdout, encoding: .utf8) ?? ""
         if let logger {
             let cmd = ([executable] + args).joined(separator: " ")
             logger("subprocess: \(cmd) -> exit=\(r.exitCode), stdout=\(r.stdout.count)B, stderr=\(r.stderr.count)B")
             if !stderrText.isEmpty {
                 logger("  stderr: \(stderrText.prefix(2000))")
             }
+            // On failure also surface stdout: when we wrap `claude` under
+            // /usr/bin/script, script writes exec failures (e.g. a missing
+            // binary) to the PTY, which lands on stdout, not stderr.
+            if r.exitCode != 0, !stdoutText.isEmpty {
+                logger("  stdout: \(stdoutText.prefix(2000))")
+            }
         }
         if r.exitCode != 0 {
-            throw ClaudeCLIError.nonZeroExit(code: r.exitCode, stderr: stderrText)
+            // Prefer stderr, but fall back to stdout so the surfaced error isn't
+            // empty when the failure was written to the PTY (see above).
+            let detail = stderrText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? stdoutText : stderrText
+            throw ClaudeCLIError.nonZeroExit(code: r.exitCode, stderr: detail)
         }
         return r
     }
