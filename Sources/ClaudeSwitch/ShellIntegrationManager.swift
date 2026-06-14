@@ -22,9 +22,21 @@ enum ShellIntegrationManager {
         return URL(fileURLWithPath: "/usr/bin/env")
     }
 
-    /// True when our marker block is present in any of the shellrc files we
-    /// install into. Reflects what the user actually sees in their shell.
+    /// True when shell integration is actually wired up: our marker block is
+    /// present in a shellrc AND the `~/.local/bin/claude-switch` symlink the
+    /// hook relies on resolves to a working CLI. A dangling symlink (e.g. after
+    /// the app it pointed at was deleted) reads as false, so the toggle reflects
+    /// reality instead of just "the snippet is in your rc file".
     static func isInstalled() -> Bool {
+        guard markerPresent() else { return false }
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        return CLISymlink.resolvesToValidExecutable(home: home)
+    }
+
+    /// True when our marker block is present in any shellrc, regardless of
+    /// whether the CLI symlink is healthy. Drives the launch self-heal: we only
+    /// repair the symlink for users who actually enabled the hook.
+    static func markerPresent() -> Bool {
         let home = FileManager.default.homeDirectoryForCurrentUser
         for name in [".zshrc", ".bashrc", ".bash_profile"] {
             if ShellHookInstaller.isInstalled(
@@ -33,6 +45,20 @@ enum ShellIntegrationManager {
             }
         }
         return false
+    }
+
+    /// Re-point `~/.local/bin/claude-switch` at the current app's bundled CLI
+    /// when the hook is installed. Makes shell integration survive the app
+    /// moving or being reinstalled (e.g. brew uninstall of an old cask): the
+    /// next launch silently repairs the symlink, so bindings keep firing
+    /// without the user toggling anything. No-op for `swift run` debug launches
+    /// (no real bundled CLI) and when the symlink is already correct.
+    static func repairCLISymlinkIfNeeded() {
+        guard markerPresent() else { return }
+        let cli = bundledCLIPath()
+        guard cli.lastPathComponent == "claude-switch" else { return }  // skip env fallback
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        CLISymlink.repair(home: home, target: cli)
     }
 
     /// Synchronously runs the bundled CLI with the given args. Returns the

@@ -15,6 +15,9 @@ final class AppEnvironment {
     let addAccount: AddAccountFlow
     let usage: UsageService
     let remoteUsage: RemoteUsageService
+    let mcpConfig: McpConfigService
+    let skillCatalog: SkillCatalogService
+    let diagnostics: DiagnosticsService
     let account: String
     let diagnosticLog: DiagnosticLog
 
@@ -78,6 +81,21 @@ final class AppEnvironment {
         self.addAccount = addAccount
         self.usage = UsageService(paths: paths)
         self.remoteUsage = RemoteUsageService(keychain: keychain, account: account)
+        self.mcpConfig = McpConfigService(
+            paths: paths,
+            store: store,
+            bindingsStore: BindingsStore(paths: paths),
+            isClaudeRunning: { claude.isClaudeRunning() },
+            logger: log)
+        self.skillCatalog = SkillCatalogService(
+            paths: paths, store: store, logger: log)
+        self.diagnostics = DiagnosticsService(
+            paths: paths,
+            store: store,
+            bindingsStore: BindingsStore(paths: paths),
+            keychain: keychain,
+            account: account,
+            skillCatalog: SkillCatalogService(paths: paths, store: store, logger: log))
         self.account = account
         self.diagnosticLog = diagnosticLog
     }

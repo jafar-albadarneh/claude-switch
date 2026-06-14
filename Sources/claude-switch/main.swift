@@ -157,19 +157,16 @@ do {
         print("Installed Claude Switch hook into \(rc.path).")
 
         // Symlink ~/.local/bin/claude-switch -> the running binary so the
-        // shell hook can find us. If the .app moves, re-run install.
-        let binDir = home.appendingPathComponent(".local/bin")
-        try FileManager.default.createDirectory(
-            at: binDir, withIntermediateDirectories: true)
-        let symlink = binDir.appendingPathComponent("claude-switch")
+        // shell hook can find us. If the .app moves, re-run install (or just
+        // relaunch the app — it self-heals this symlink on launch).
         let runningBinary = URL(fileURLWithPath:
             Bundle.main.executablePath ?? CommandLine.arguments[0])
             .resolvingSymlinksInPath()
-        try? FileManager.default.removeItem(at: symlink)
-        try FileManager.default.createSymbolicLink(
-            at: symlink, withDestinationURL: runningBinary)
+        CLISymlink.repair(home: home, target: runningBinary)
+        let symlink = CLISymlink.url(home: home)
         print("Linked \(symlink.path) → \(runningBinary.path).")
 
+        let binDir = symlink.deletingLastPathComponent()
         let pathParts = (ProcessInfo.processInfo.environment["PATH"] ?? "")
             .components(separatedBy: ":")
         if !pathParts.contains(binDir.path) {

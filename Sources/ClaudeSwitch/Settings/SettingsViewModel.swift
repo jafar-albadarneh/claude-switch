@@ -22,6 +22,32 @@ final class SettingsViewModel: ObservableObject {
     /// disables UI that would touch the same world).
     @Published private(set) var isBusy: Bool = false
 
+    // MARK: - MCP & Skills inspection state
+    // Shared by the MCPs and Skills tabs. `inspectedProfileID` is which account
+    // those tabs are looking at (reset to active on reload); the rest is the
+    // loaded/loading state for each tab. Methods live in
+    // SettingsViewModel+McpsSkills.swift.
+
+    @Published var inspectedProfileID: String?
+    @Published var mcpScope: McpScope = .user
+    @Published var mcpServers: [McpServerEntry] = []
+    @Published var mcpProjects: [ProjectRef] = []
+    @Published var mcpLoadState: TabLoadState = .idle
+    @Published var skillGroups: [SkillGroupItem] = []
+    @Published var skillsLoadState: TabLoadState = .idle
+    /// Bumped by `reload()`; folded into the `.task(id:)` keys so reopening the
+    /// Settings window re-reads MCP/skill files even though the hosting view is
+    /// never deallocated.
+    @Published var reloadCounter: Int = 0
+
+    // MARK: - Diagnostics
+    @Published var diagnostics: [DiagnosticItem] = []
+    @Published var diagnosticsLoadState: TabLoadState = .idle
+    /// Count of warning+failure checks, drives the sidebar badge.
+    var diagnosticsIssueCount: Int {
+        diagnostics.filter { $0.severity != .ok }.count
+    }
+
     // MARK: - Stores
 
     let env: AppEnvironment
@@ -50,7 +76,17 @@ final class SettingsViewModel: ObservableObject {
         activeProfileID = (try? env.store.activeProfileID()) ?? nil
         shellIntegrationInstalled = ShellIntegrationManager.isInstalled()
         launchAtLoginEnabled = LaunchAtLogin.isEnabled
+        // Point the MCP/Skills tabs at the active account on (re)open, and when
+        // the previously-inspected profile no longer exists.
+        if inspectedProfileID == nil
+            || !profiles.contains(where: { $0.id == inspectedProfileID }) {
+            inspectedProfileID = activeProfileID ?? profiles.first?.id
+        }
+        reloadCounter &+= 1
         onChange?()
+        // Refresh diagnostics in the background so the sidebar badge is current
+        // whenever the window (re)opens.
+        Task { await runDiagnostics() }
     }
 
     var activeProfile: Profile? {
@@ -417,7 +453,7 @@ final class SettingsViewModel: ObservableObject {
 
     // MARK: - Errors
 
-    private func presentError(_ error: Error) {
+    func presentError(_ error: Error) {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.alertStyle = .warning

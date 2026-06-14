@@ -28,6 +28,20 @@ final class PathsTests: XCTestCase {
                        "\(base)/config/.claude")
     }
 
+    func testDerivesMcpAndSkillsPaths() {
+        let paths = Paths(home: URL(fileURLWithPath: "/tmp/fakehome"))
+        let base = "/tmp/fakehome/.claude-switch/profiles/abc"
+
+        XCTAssertEqual(paths.profileSettingsJSON("abc").path,
+                       "\(base)/config/.claude/settings.json")
+        XCTAssertEqual(paths.profileSkillsDir("abc").path,
+                       "\(base)/config/.claude/skills")
+        XCTAssertEqual(paths.profileInstalledPluginsJSON("abc").path,
+                       "\(base)/config/.claude/plugins/installed_plugins.json")
+        XCTAssertEqual(paths.profileDisabledMcp("abc").path,
+                       "\(base)/disabled-mcp.json")
+    }
+
     func testLegacyV1PathsRemainAvailableForMigration() {
         let paths = Paths(home: URL(fileURLWithPath: "/tmp/fakehome"))
         let base = "/tmp/fakehome/.claude-switch/profiles/abc"

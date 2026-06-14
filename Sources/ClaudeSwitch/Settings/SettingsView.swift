@@ -16,25 +16,31 @@ struct SettingsView: View {
     @ObservedObject var controller: SettingsWindowController
 
     enum Section: String, CaseIterable, Identifiable, Hashable {
-        case accounts, bindings, general, about
+        case accounts, bindings, mcps, skills, diagnostics, general, about
 
         var id: String { rawValue }
 
         var title: String {
             switch self {
-            case .accounts: "Accounts"
-            case .bindings: "Repo Bindings"
-            case .general:  "General"
-            case .about:    "About"
+            case .accounts:    "Accounts"
+            case .bindings:    "Repo Bindings"
+            case .mcps:        "MCPs"
+            case .skills:      "Skills"
+            case .diagnostics: "Diagnostics"
+            case .general:     "General"
+            case .about:       "About"
             }
         }
 
         var systemImage: String {
             switch self {
-            case .accounts: "person.2"
-            case .bindings: "link"
-            case .general:  "gearshape"
-            case .about:    "info.circle"
+            case .accounts:    "person.2"
+            case .bindings:    "link"
+            case .mcps:        "server.rack"
+            case .skills:      "sparkles"
+            case .diagnostics: "stethoscope"
+            case .general:     "gearshape"
+            case .about:       "info.circle"
             }
         }
     }
@@ -57,6 +63,7 @@ struct SettingsView: View {
                 SidebarRow(
                     section: section,
                     isActive: (controller.selection ?? .accounts) == section,
+                    badge: section == .diagnostics ? viewModel.diagnosticsIssueCount : 0,
                     onTap: { controller.selection = section }
                 )
             }
@@ -72,8 +79,11 @@ struct SettingsView: View {
         switch controller.selection ?? .accounts {
         case .accounts: AccountsView(viewModel: viewModel)
         case .bindings: BindingsView(viewModel: viewModel)
-        case .general:  GeneralSettingsView(viewModel: viewModel)
-        case .about:    AboutView()
+        case .mcps:        McpsView(viewModel: viewModel)
+        case .skills:      SkillsView(viewModel: viewModel)
+        case .diagnostics: DiagnosticsView(viewModel: viewModel)
+        case .general:     GeneralSettingsView(viewModel: viewModel)
+        case .about:       AboutView()
         }
     }
 }
@@ -83,6 +93,7 @@ struct SettingsView: View {
 private struct SidebarRow: View {
     let section: SettingsView.Section
     let isActive: Bool
+    var badge: Int = 0
     let onTap: () -> Void
     @State private var hovering = false
 
@@ -96,6 +107,13 @@ private struct SidebarRow: View {
                     .font(.system(size: 13))
                     .foregroundStyle(isActive ? Color.white : Color.primary)
                 Spacer(minLength: 0)
+                if badge > 0 {
+                    Text("\(badge)")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 5).padding(.vertical, 1)
+                        .background(Capsule().fill(Color.red))
+                }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)

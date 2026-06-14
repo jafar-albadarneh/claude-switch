@@ -56,6 +56,28 @@ public struct Paths {
     public func profileDotClaude(_ id: String) -> URL {
         profileConfigDir(id).appendingPathComponent(".claude")
     }
+    /// This profile's `settings.json` (holds `enabledPlugins`, `skillOverrides`).
+    /// For the active profile, `~/.claude` symlinks here, so this is the same
+    /// inode Claude Code reads — no live-vs-snapshot routing is needed.
+    public func profileSettingsJSON(_ id: String) -> URL {
+        profileDotClaude(id).appendingPathComponent("settings.json")
+    }
+    /// This profile's `~/.claude/skills/` directory (personal skills).
+    public func profileSkillsDir(_ id: String) -> URL {
+        profileDotClaude(id).appendingPathComponent("skills")
+    }
+    /// This profile's plugin inventory written by Claude Code's plugin manager.
+    public func profileInstalledPluginsJSON(_ id: String) -> URL {
+        profileDotClaude(id).appendingPathComponent("plugins")
+            .appendingPathComponent("installed_plugins.json")
+    }
+
+    /// Claude Switch's sidecar holding user-scope MCP server definitions that
+    /// were toggled off (Claude Code has no native disable flag, so we stash
+    /// the removed definition here and restore it on re-enable).
+    public func profileDisabledMcp(_ id: String) -> URL {
+        profileDir(id).appendingPathComponent("disabled-mcp.json")
+    }
 
     // --- Legacy v1 paths, used only by the v1->v2 migration ---
     /// v1 location of `claude.json` (before the `config/` restructure).
